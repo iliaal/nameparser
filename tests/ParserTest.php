@@ -706,6 +706,11 @@ class ParserTest extends TestCase
             'index 2 colliding title'     => [2, 'John Lord Smith Jr', 'Lord', 'John', ''],
             'index 1 counts titles'       => [1, 'Mr. Mrs. Smith', 'Mr.', 'Mrs.', ''],
             'default leading title run'   => [0, 'Mr. Mrs. Smith', 'Mr. Mrs.', '', ''],
+            'index 1 multi-word title'    => [1, 'Rt Hon John Smith', 'Rt Hon.', 'John', ''],
+            'index 2 multi-word one step' => [2, 'Rt Hon Dr. John Smith', 'Rt Hon. Dr.', 'John', ''],
+            'index 1 leading article'     => [1, 'The Rev. Mark Williams', '', 'The', 'Rev. Mark'],
+            'index 2 leading article'     => [2, 'The Rev. Mark Williams', 'Rev.', 'Mark', ''],
+            'index 2 connector free'      => [2, 'Mr. and Mrs. Smith', 'Mr. and Mrs.', '', ''],
         ];
     }
 

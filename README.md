@@ -362,11 +362,16 @@ Fluent setters on `Parser`:
 - `setMaxSalutationIndex($n)` sets how far the salutation mapper scans. The
   default `0`, like any negative value, accepts only a leading run of titles,
   optionally after a leading `The`: `Francis Mr` has no salutation and
-  `John Lord Smith Jr` keeps `Lord` as its middle name. A positive `$n` scans
-  the first `$n` tokens and also promotes a title that follows a name token:
-  with `2`, `Francis Mr` gets salutation `Mr.` and `John Lord Smith Jr` gets
-  `Lord`. Titles count toward `$n`, so with `1`, `Mr. Mrs. Smith` keeps only
-  `Mr.` as its salutation and `Mrs.` becomes the first name.
+  `John Lord Smith Jr` keeps `Lord` as its middle name. A positive `$n` stops
+  the scan after `$n` steps and also promotes a title that follows a name
+  token: with `2`, `Francis Mr` gets salutation `Mr.` and `John Lord Smith Jr`
+  gets `Lord`. Each token, title or not, is one step, except that a multi-word
+  title such as `Rt Hon` is one step and a connector such as `and` between two
+  titles is none. So with `1`, `Mr. Mrs. Smith` keeps only `Mr.` and `Mrs.`
+  becomes the first name, `Rt Hon John Smith` keeps `Rt Hon.`, and
+  `The Rev. Mark Williams` gets no salutation because the leading `The` uses
+  the only step. With `2`, `Rt Hon Dr. John Smith` gets `Rt Hon. Dr.` and
+  `Mr. and Mrs. Smith` gets `Mr. and Mrs.`.
 - `setMaxCombinedInitials($limit)` accepts 0 through 64. Values outside that
   range throw `InvalidArgumentException`; combined-token expansion is also
   capped at 131,072 expanded initial parts per parse and throws
