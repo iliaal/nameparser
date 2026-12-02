@@ -355,9 +355,18 @@ Fluent setters on `Parser`:
   (`()[]{}<>` and quotes). An empty array restores the defaults; it does not
   disable nicknames. At most 32 valid pairs are used; opener and closer strings
   longer than 64 bytes are ignored.
-- `setWhitespace` and `setMaxSalutationIndex` tune collapse and mapper gates.
-  A whitespace set that is not valid UTF-8 throws `InvalidArgumentException`;
-  write a no-break space as `"\u{00A0}"`, not the raw byte `"\xA0"`.
+- `setWhitespace($chars)` sets the characters collapsed to spaces (see
+  [Parsing limits](#parsing-limits)). A whitespace set that is not valid UTF-8
+  throws `InvalidArgumentException`; write a no-break space as `"\u{00A0}"`,
+  not the raw byte `"\xA0"`.
+- `setMaxSalutationIndex($n)` sets how far the salutation mapper scans. The
+  default `0`, like any negative value, accepts only a leading run of titles,
+  optionally after a leading `The`: `Francis Mr` has no salutation and
+  `John Lord Smith Jr` keeps `Lord` as its middle name. A positive `$n` scans
+  the first `$n` tokens and also promotes a title that follows a name token:
+  with `2`, `Francis Mr` gets salutation `Mr.` and `John Lord Smith Jr` gets
+  `Lord`. Titles count toward `$n`, so with `1`, `Mr. Mrs. Smith` keeps only
+  `Mr.` as its salutation and `Mrs.` becomes the first name.
 - `setMaxCombinedInitials($limit)` accepts 0 through 64. Values outside that
   range throw `InvalidArgumentException`; combined-token expansion is also
   capped at 131,072 expanded initial parts per parse and throws
