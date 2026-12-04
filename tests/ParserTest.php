@@ -690,6 +690,45 @@ class ParserTest extends TestCase
         $this->assertSame('Mr.', $parser->parse('Francis Mr')->getSalutation());
     }
 
+    /**
+     * Pins the README's setMaxSalutationIndex() examples.
+     *
+     * @return array<string, array{int, string, string, string, string}>
+     */
+    public static function maxSalutationIndexReadmeCases(): array
+    {
+        return [
+            'default trailing title'      => [0, 'Francis Mr', '', 'Francis', ''],
+            'negative colliding title'    => [-1, 'John Lord Smith Jr', '', 'John', 'Lord'],
+            'default colliding title'     => [0, 'John Lord Smith Jr', '', 'John', 'Lord'],
+            'default leading article'     => [0, 'The Rev. Mark Williams', 'Rev.', 'Mark', ''],
+            'index 2 trailing title'      => [2, 'Francis Mr', 'Mr.', 'Francis', ''],
+            'index 2 colliding title'     => [2, 'John Lord Smith Jr', 'Lord', 'John', ''],
+            'index 1 counts titles'       => [1, 'Mr. Mrs. Smith', 'Mr.', 'Mrs.', ''],
+            'default leading title run'   => [0, 'Mr. Mrs. Smith', 'Mr. Mrs.', '', ''],
+            'index 1 multi-word title'    => [1, 'Rt Hon John Smith', 'Rt Hon.', 'John', ''],
+            'index 2 multi-word one step' => [2, 'Rt Hon Dr. John Smith', 'Rt Hon. Dr.', 'John', ''],
+            'index 1 leading article'     => [1, 'The Rev. Mark Williams', '', 'The', 'Rev. Mark'],
+            'index 2 leading article'     => [2, 'The Rev. Mark Williams', 'Rev.', 'Mark', ''],
+            'index 2 connector free'      => [2, 'Mr. and Mrs. Smith', 'Mr. and Mrs.', '', ''],
+        ];
+    }
+
+    #[DataProvider('maxSalutationIndexReadmeCases')]
+    public function testMaxSalutationIndexReadmeExamples(
+        int $index,
+        string $input,
+        string $salutation,
+        string $firstname,
+        string $middlename,
+    ): void {
+        $name = (new Parser())->setMaxSalutationIndex($index)->parse($input);
+
+        $this->assertSame($salutation, $name->getSalutation());
+        $this->assertSame($firstname, $name->getFirstname());
+        $this->assertSame($middlename, $name->getMiddlename());
+    }
+
     public function testNegativeMaxSalutationIndexUsesDefaultSemantics(): void
     {
         $input = 'John Lord Smith Jr';
