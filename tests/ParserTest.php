@@ -729,6 +729,18 @@ class ParserTest extends TestCase
         $this->assertSame($middlename, $name->getMiddlename());
     }
 
+    /**
+     * Pins the README's default scan cap: SalutationMapper::map() scans at most
+     * max(1, count - 1) steps, so an all-title name keeps its last token.
+     */
+    public function testDefaultSalutationScanKeepsLastToken(): void
+    {
+        $name = (new Parser())->parse('Mr. Dr.');
+
+        $this->assertSame('Mr.', $name->getSalutation());
+        $this->assertSame('Dr.', $name->getLastname());
+    }
+
     public function testNegativeMaxSalutationIndexUsesDefaultSemantics(): void
     {
         $input = 'John Lord Smith Jr';

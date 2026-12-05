@@ -366,7 +366,12 @@ Fluent setters on `Parser`:
 - `setMaxSalutationIndex($n)` sets how far the salutation mapper scans. The
   default `0`, like any negative value, accepts only a leading run of titles,
   optionally after a leading `The`: `Francis Mr` has no salutation and
-  `John Lord Smith Jr` keeps `Lord` as its middle name. A positive `$n` stops
+  `John Lord Smith Jr` keeps `Lord` as its middle name. The default also caps
+  the scan at one step fewer than the name has tokens, but at least one step,
+  so when every token is a title the last one stays a name: `Mr. Dr.` gets
+  salutation `Mr.` and last name `Dr.`. A lone `Mr.` still gets salutation
+  `Mr.`, and `Rt Hon Dr.` gets `Rt Hon. Dr.` because its three tokens take
+  two steps (see below). A positive `$n` stops
   the scan after `$n` steps and also promotes a title that follows a name
   token: with `2`, `Francis Mr` gets salutation `Mr.` and `John Lord Smith Jr`
   gets `Lord`. Each token, title or not, is one step, except that a multi-word
