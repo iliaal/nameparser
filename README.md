@@ -353,8 +353,12 @@ Fluent setters on `Parser`:
   for comma handling and multi-token surnames. Romanized order cannot be auto-detected.
 - `setNicknameDelimiters(['<<' => '>>'])` **replaces** the default pairs
   (`()[]{}<>` and quotes). An empty array restores the defaults; it does not
-  disable nicknames. At most 32 valid pairs are used; opener and closer strings
-  longer than 64 bytes are ignored.
+  disable nicknames. A nonempty array does not fall back to the defaults,
+  even if all its pairs are ignored. The parser uses the first 32 valid pairs
+  in insertion order. Each opener and closer must be nonempty, valid UTF-8,
+  and at most 64 bytes. Pairs containing commas, whitespace, or Unicode
+  control or format characters are ignored. `getNicknameDelimiters()` returns
+  the configured pairs before filtering (or the defaults for an empty array).
 - `setWhitespace($chars)` sets the characters collapsed to spaces (see
   [Parsing limits](#parsing-limits)). A whitespace set that is not valid UTF-8
   throws `InvalidArgumentException`; write a no-break space as `"\u{00A0}"`,
