@@ -73,8 +73,7 @@ class Confidence
             Text::assertInputTokenCount(count($tokens));
         }
 
-        // Use the parser's token-level casing rules, including caseless scripts.
-        [$uniformUpper, $uniformLower] = self::uniformTokenCase($tokens);
+        $uniformCase = null;
 
         /** @var array<string, true> $notes */
         $notes = [];
@@ -88,7 +87,8 @@ class Confidence
                 continue;
             }
 
-            $tokenLower = Text::isLowerCase($token);
+            // Use the parser's token-level casing rules, including caseless scripts.
+            [$uniformUpper, $uniformLower] = $uniformCase ??= self::uniformTokenCase($tokens);
 
             if ($uniformUpper) {
                 // Uniform caps hide name/credential collisions; clean credentials stay unflagged.
@@ -98,7 +98,7 @@ class Confidence
                 }
             } elseif ($uniformLower) {
                 $notes["'{$token}' could be a name or a credential; input casing is uniform"] = true;
-            } elseif ($tokenLower) {
+            } elseif (Text::isLowerCase($token)) {
                 $notes["'{$token}' could be a name or a credential; token is lowercase"] = true;
             }
         }
