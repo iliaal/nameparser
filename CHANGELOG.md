@@ -14,6 +14,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Confidence assessment shares one token-case analysis pass for uppercase and lowercase uniformity, stopping once neither is possible. Ambiguity notes and parsing behavior are unchanged.
 - Confidence assessment skips uniform-case analysis when no token matches an ambiguous credential in the configured suffix dictionary. Ambiguity notes and parsed fields are unchanged.
 
+### Fixed
+
+- Keep dictionary credentials inside closed multi-token nicknames when a suffix scan crosses the nickname. For example, `John (Jay MD Bob) Smith Jr.` keeps `Jay Md Bob` as the nickname and `Jr` as the only suffix.
+
 ## [1.7.3] - 2026-11-11
 
 ### Fixed

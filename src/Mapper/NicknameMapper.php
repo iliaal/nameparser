@@ -68,6 +68,20 @@ class NicknameMapper extends AbstractMapper
     #[\Override]
     public function map(array $parts): array
     {
+        return array_values($this->mapKeepingTokenIndexes($parts));
+    }
+
+    /**
+     * Run the same nickname scan without compacting indexes after dropping tokens.
+     * Callers comparing results by position must supply a list.
+     *
+     * @internal For SuffixMapper's shared span check.
+     *
+     * @param  PartArray  $parts
+     * @return PartArray
+     */
+    public function mapKeepingTokenIndexes(array $parts): array
+    {
         $parts = $this->normalizeParts($parts);
 
         if ($this->regexp === '') {
@@ -216,7 +230,7 @@ class NicknameMapper extends AbstractMapper
             unset($parts[$k]);
         }
 
-        return array_values($parts);
+        return $parts;
     }
 
     private static function stripOpener(string $part, string $opener): string
