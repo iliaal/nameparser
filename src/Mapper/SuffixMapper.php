@@ -76,8 +76,8 @@ class SuffixMapper extends AbstractMapper
     /**
      * @param  array<int|string, string>  $suffixes
      * @param  array<string, string>  $nicknameDelimiters  lets the suffix scan
-     *   recognize a token that belongs to a multi-token nickname span ("Jr)")
-     *   and leave it for NicknameMapper instead of consuming it as a credential
+     *   leave closers and interior dictionary hits in multi-token nicknames
+     *   for NicknameMapper instead of consuming them as credentials
      */
     public function __construct(
         protected array $suffixes,
@@ -161,6 +161,7 @@ class SuffixMapper extends AbstractMapper
         $mappedSuffix = false;
         $crossedBridge = false;
         $spanOpenerPrefix = null;
+        $nicknameParts = null;
         $this->tailScanActive = true;
         $this->tailFirstNameIndex = null;
         $this->tailInitialAnchors = null;
@@ -215,8 +216,22 @@ class SuffixMapper extends AbstractMapper
                 }
 
                 // Preserve nickname closers such as "(Bob Jr)"; an unpaired "MD)" can still be a suffix.
-                if ($this->isSpanTailToken($parts, $k, $spanOpenerPrefix ??= $this->buildSpanOpenerPrefix($parts))) {
+                $spanOpenerPrefix ??= $this->buildSpanOpenerPrefix($parts);
+                if ($this->isSpanTailToken($parts, $k, $spanOpenerPrefix)) {
                     break;
+                }
+
+                // A scan can also cross a plain name token and reach a dictionary hit
+                // inside a nickname. Only shield it if the actual nickname scan agrees.
+                foreach ($spanOpenerPrefix as $column) {
+                    if (($column[$k] ?? "\0") === "\1") {
+                        $nicknameParts ??= (new NicknameMapper($this->spanDelimiters))->mapKeepingTokenIndexes($parts);
+                        if (($nicknameParts[$k] ?? null) instanceof Nickname) {
+                            break 2;
+                        }
+
+                        break;
+                    }
                 }
 
                 if (! $this->canMapAtIndex($parts, $part, $k)) {
