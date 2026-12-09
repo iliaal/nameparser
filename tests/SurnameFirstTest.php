@@ -2,10 +2,13 @@
 
 namespace Tests\Iliaal\NameParser;
 
+use Iliaal\NameParser\Language\English;
+use Iliaal\NameParser\Mapper\SalutationMapper;
 use Iliaal\NameParser\Parser;
 use Iliaal\NameParser\Part\Ignored;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 class SurnameFirstTest extends TestCase
 {
@@ -229,6 +232,74 @@ class SurnameFirstTest extends TestCase
         $this->assertSame('Jong', $name->getFirstname());
         $this->assertSame('Un', $name->getMiddlename());
         $this->assertSame('MD', $name->getSuffix());
+    }
+
+    public function testLeadingSalutationMapperIsReusedUntilConfigurationChanges(): void
+    {
+        $parser = (new Parser())->setSurnameFirst(true);
+        $property = new ReflectionProperty(Parser::class, 'leadingSalutationMapper');
+        $parser->parse('Kim Jong Un');
+        $mapper = $property->getValue($parser);
+        $this->assertInstanceOf(SalutationMapper::class, $mapper);
+
+        $joint = $parser->parse('Mr. and Mrs. Kim Jong Un');
+        $this->assertTrue($joint->isJoint());
+        $this->assertSame('Kim', $joint->getLastname());
+        $this->assertSame($mapper, $property->getValue($parser));
+
+        $parser->setNicknameDelimiters(['<<' => '>>']);
+        $name = $parser->parse('His Honour Kim Jong Un');
+        $this->assertSame('His Honour', $name->getSalutation());
+        $this->assertSame('Kim', $name->getLastname());
+        $this->assertNotSame($mapper, $property->getValue($parser));
+    }
+
+    public function testLeadingTitleProbeHandlesArticleSingleAndMultiWordTitles(): void
+    {
+        $language = new class extends English {
+            /**
+             * @return array<string, string>
+             */
+            #[\Override]
+            public function getSalutations(): array
+            {
+                return ['rev' => 'Rev.', 'his honour' => 'His Honour'];
+            }
+        };
+
+        $parser = (new Parser([$language]))->setSurnameFirst(true);
+        foreach (['The Rev.' => 'Rev.', 'Rev.' => 'Rev.', 'His Honour' => 'His Honour'] as $title => $expected) {
+            $name = $parser->parse("$title Kim Jong");
+            $this->assertSame($expected, $name->getSalutation());
+            $this->assertSame('Kim', $name->getLastname());
+            $this->assertSame('Jong', $name->getFirstname());
+        }
+    }
+
+    public function testSurnameFirstReadsSubclassSalutationsOnEachParse(): void
+    {
+        $parser = new class extends Parser {
+            public bool $includeCoach = false;
+
+            /**
+             * @return array<int|string, string>
+             */
+            #[\Override]
+            public function getSalutations(): array
+            {
+                return parent::getSalutations() + ($this->includeCoach ? ['coach' => 'Coach'] : []);
+            }
+        };
+
+        $parser->setSurnameFirst(true);
+        // One remaining token exercises the leading check without building a segment parser.
+        $this->assertSame('Dr.', $parser->parse('Dr. Kim')->getSalutation());
+        $parser->includeCoach = true;
+
+        $name = $parser->parse('Coach Kim Jong');
+        $this->assertSame('Coach', $name->getSalutation());
+        $this->assertSame('Kim', $name->getLastname());
+        $this->assertSame('Jong', $name->getFirstname());
     }
 
     public function testPeeledSalutationKeepsIgnoredConnectorVisible(): void

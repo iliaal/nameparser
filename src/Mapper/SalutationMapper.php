@@ -119,6 +119,20 @@ class SalutationMapper extends AbstractMapper
     }
 
     /**
+     * Whether the first token could begin a title or a leading article.
+     *
+     * @internal Used by the parser when looking for a leading title only.
+     */
+    public function mayStartLeadingSalutation(string $token): bool
+    {
+        $key = $this->getKey($token);
+
+        return $key === self::LEADING_ARTICLE
+            || isset($this->multiWordStarts[$key])
+            || array_key_exists($key, $this->salutations);
+    }
+
+    /**
      * @param  PartArray  $parts
      * @return PartArray
      */
