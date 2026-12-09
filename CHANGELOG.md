@@ -10,6 +10,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Do not retain oversized rejected nickname delimiters in the sanitizer cache. Sanitized results are unchanged.
 - Reuse each Unicode case conversion while detecting internal case transitions in name parts. Normalized spelling, including mixed-case names, is unchanged.
+- Built-in first, middle, last, and nickname parts skip Unicode title-casing for single-word lowercase, uppercase, or title-case ASCII text up to 256 bytes. On Linux x86-64, `parse()->toArray()` fell from 30.44 to 26.53 µs per name on the NPI fixtures, with identical output.
 - Building a `Parser` no longer re-validates the same nickname-delimiter table in every mapper and segment parser. When a new `Parser` is created for each name, CPU per name drops by about 15-20% on the test-suite corpus. A reused `Parser` is unaffected. Parsed results are unchanged.
 - Confidence assessment shares one token-case analysis pass for uppercase and lowercase uniformity, stopping once neither is possible. Ambiguity notes and parsing behavior are unchanged.
 - Confidence assessment skips uniform-case analysis when no token matches an ambiguous credential in the configured suffix dictionary. Ambiguity notes and parsed fields are unchanged.

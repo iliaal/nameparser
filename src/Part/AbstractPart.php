@@ -58,6 +58,16 @@ abstract class AbstractPart
 
         $this->camelcaseCacheWord = $word;
 
+        // These built-in parts use the default title-casing callback. Subclasses
+        // must still reach their callback for any word the generic path accepts.
+        if (
+            strlen($word) <= 256
+            && in_array($this::class, [Firstname::class, Lastname::class, Middlename::class, Nickname::class], true)
+            && preg_match('/\A(?:[A-Z]?[a-z]+|[A-Z]+)\z/', $word) === 1
+        ) {
+            return $this->camelcaseCache = ucfirst(strtolower($word));
+        }
+
         $caseShape = preg_replace('/\p{M}/u', '', $word) ?? $word;
         $isMixedCase = false;
         if (strlen($caseShape) <= 1024) {
