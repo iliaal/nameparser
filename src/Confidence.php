@@ -212,6 +212,11 @@ class Confidence
             }
         }
 
+        // Without an opener byte every comma is structural, including in Unicode names.
+        if (strpbrk($normalized, implode('', array_keys($delimiters))) === false) {
+            return self::tokenizeCommaSegments($normalized);
+        }
+
         return self::tokenizeAsciiDelimiters($normalized, $delimiters);
     }
 
@@ -221,17 +226,15 @@ class Confidence
     private static function tokenizeCommaSegments(string $normalized): array
     {
         $tokens = [];
-        $length = strlen($normalized);
         $segmentStart = 0;
-        for ($position = 0; $position <= $length; $position++) {
-            if ($position !== $length && $normalized[$position] !== ',') {
-                continue;
-            }
-
+        while (($position = strpos($normalized, ',', $segmentStart)) !== false) {
             array_push($tokens, ...self::tokenizeWords(substr($normalized, $segmentStart, $position - $segmentStart)));
             Text::assertInputTokenCount(count($tokens));
             $segmentStart = $position + 1;
         }
+
+        array_push($tokens, ...self::tokenizeWords(substr($normalized, $segmentStart)));
+        Text::assertInputTokenCount(count($tokens));
 
         return $tokens;
     }

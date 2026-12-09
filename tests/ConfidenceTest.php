@@ -347,6 +347,26 @@ class ConfidenceTest extends TestCase
         )['ambiguous']);
     }
 
+    public function testCommaTokenizationKeepsNicknameAndFinalSegmentDistinct(): void
+    {
+        $clean = ['ambiguous' => false, 'notes' => []];
+        $collision = ['ambiguous' => true, 'notes' => ["'do' could be a name or a credential; token is lowercase"]];
+
+        $this->assertSame($collision, Confidence::assess('García,, Ana, do'));
+        $this->assertSame($clean, Confidence::assess('García, Ana (Jay,do,Bob)'));
+        $this->assertSame($clean, Confidence::assess('García, Ana "Jay,do,Bob"'));
+        $this->assertSame($clean, Confidence::assess('García, Ana «Jay,do,Bob»', nicknameDelimiters: ['«' => '»']));
+        $this->assertSame($collision, Confidence::assess('García, Ana (Jay,do,Bob'));
+    }
+
+    public function testFinalPlainCommaSegmentCountsTowardsSharedTokenLimit(): void
+    {
+        $this->expectException(\LengthException::class);
+        $this->expectExceptionMessage('Name input exceeds the 65536-token limit.');
+
+        Confidence::assess(str_repeat('A,', self::MAX_INPUT_TOKENS) . 'B');
+    }
+
     public function testManyConfiguredDelimitersStayWithinMemoryBudget(): void
     {
         $input = 'X ' . str_repeat('a', (1024 * 1024) - 10) . ', Y';
