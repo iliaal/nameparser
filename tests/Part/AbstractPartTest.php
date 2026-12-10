@@ -3,7 +3,10 @@
 namespace Tests\Iliaal\NameParser\Part;
 
 use Iliaal\NameParser\Part\AbstractPart;
+use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\Lastname;
+use Iliaal\NameParser\Part\Middlename;
+use Iliaal\NameParser\Part\Nickname;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -51,7 +54,9 @@ class AbstractPartTest extends TestCase
     #[DataProvider('camelcaseProvider')]
     public function testCamelcaseDetection(string $input, string $expected): void
     {
-        $this->assertSame($expected, (new Lastname($input))->normalize());
+        foreach ([Firstname::class, Lastname::class, Middlename::class, Nickname::class] as $class) {
+            $this->assertSame($expected, (new $class($input))->normalize(), $class);
+        }
     }
 
     /**
@@ -65,6 +70,8 @@ class AbstractPartTest extends TestCase
         yield 'uncased script' => ['山田', '山田'];
         yield 'uncased prefix with internal transition' => ['山田aB', '山田aB'];
         yield 'combining accent with internal transition' => ["McDo\u{0301}nald", "McDo\u{0301}nald"];
+        yield 'ASCII punctuation' => ['ANNE-MARIE', 'Anne-Marie'];
+        yield 'non-ASCII uppercase' => ['ÉLOÏSE', 'Éloïse'];
         yield 'punctuation only' => ['---', '---'];
         yield 'empty' => ['', ''];
         yield 'two-letter initial transition' => ['mA', 'Ma'];
