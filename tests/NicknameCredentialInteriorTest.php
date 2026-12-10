@@ -21,6 +21,15 @@ class NicknameCredentialInteriorTest extends TestCase
             'comma credential prescan' => ['Smith, John (Jay RN Bob) PhD, JD', 'Jay Rn Bob', 'PhD JD', []],
             'nested' => ['John (Jay MD [Bob]) Smith Jr.', 'Jay Md [Bob]', 'Jr', []],
             'custom UTF-8' => ['John «Jay MD Bob» Smith Jr.', 'Jay Md Bob', 'Jr', ['«' => '»']],
+            'western punctuation' => ['John (Jay - Bob) Smith Jr.', 'Jay - Bob', 'Jr', []],
+            'same comma segment punctuation' => ['Smith, John (Jay - Bob) PhD', 'Jay - Bob', 'PhD', []],
+            'following comma anchor protects closer' => ['Smith, John (Jay unknown), MD', 'Jay Unknown', 'MD', []],
+            'following comma anchor protects interior' => ['Smith, John (Jay unknown Bob), MD', 'Jay Unknown Bob', 'MD', []],
+            'mixed segment prescan' => ['Smith, John (Jay - Bob) PhD, MD', 'Jay - Bob', 'PhD MD', []],
+            'custom UTF-8 noise' => ['Smith, John «Jay -», MD', 'Jay -', 'MD', ['«' => '»']],
+            'symmetric noise' => ['Smith, John "Jay unknown", MD', 'Jay Unknown', 'MD', []],
+            'nested nickname noise' => ['Smith, John (Jay [unknown]), MD', 'Jay [Unknown]', 'MD', []],
+            'outside placeholder still removed' => ['Smith, John (Jay), unknown, MD', 'Jay', 'MD', []],
             'credential outside span' => ['John (Jay Bob) Smith MD Jr.', 'Jay Bob', 'MD Jr', []],
             'single-token credential' => ['John (MD) Smith Jr.', '', 'MD Jr', []],
             'stray closer' => ['John Smith MD)', '', 'MD', []],
@@ -34,7 +43,7 @@ class NicknameCredentialInteriorTest extends TestCase
      * @param  array<string, string>  $delimiters
      */
     #[DataProvider('nicknameProvider')]
-    public function testCredentialsInsideNicknameRemainNicknameText(
+    public function testCredentialCleanupPreservesClosedNicknameText(
         string $input,
         string $nickname,
         string $suffix,

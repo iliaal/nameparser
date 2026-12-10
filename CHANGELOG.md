@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 
 - Keep dictionary credentials inside closed multi-token nicknames when a suffix scan crosses the nickname. For example, `John (Jay MD Bob) Smith Jr.` keeps `Jay Md Bob` as the nickname and `Jr` as the only suffix.
+- Keep placeholder words and punctuation inside closed nicknames during credential cleanup. For example, `Smith, John (Jay unknown), MD` keeps `Jay Unknown` as the nickname and `MD` as the suffix.
 
 ## [1.7.3] - 2026-11-11
 

@@ -368,6 +368,7 @@ class Parser
             $this->isMemoizedUnknownCandidate(...),
             $this->mapCommaSegmentSuffixes(...),
             $this->isMemoizedCredentialRider(...),
+            $this->getNicknameDelimiters(),
         );
     }
 

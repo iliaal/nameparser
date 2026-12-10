@@ -188,7 +188,9 @@ class SuffixMapper extends AbstractMapper
                     }
 
                     if ($this->isTailNoise($part)) {
-                        if ($this->isSpanTailToken($parts, $k, $spanOpenerPrefix ??= $this->buildSpanOpenerPrefix($parts))) {
+                        $spanOpenerPrefix ??= $this->buildSpanOpenerPrefix($parts);
+                        if ($this->isSpanTailToken($parts, $k, $spanOpenerPrefix)
+                            || $this->isMappedNickname($parts, $k, $spanOpenerPrefix, $nicknameParts)) {
                             break;
                         }
 
@@ -223,15 +225,8 @@ class SuffixMapper extends AbstractMapper
 
                 // A scan can also cross a plain name token and reach a dictionary hit
                 // inside a nickname. Only shield it if the actual nickname scan agrees.
-                foreach ($spanOpenerPrefix as $column) {
-                    if (($column[$k] ?? "\0") === "\1") {
-                        $nicknameParts ??= (new NicknameMapper($this->spanDelimiters))->mapKeepingTokenIndexes($parts);
-                        if (($nicknameParts[$k] ?? null) instanceof Nickname) {
-                            break 2;
-                        }
-
-                        break;
-                    }
+                if ($this->isMappedNickname($parts, $k, $spanOpenerPrefix, $nicknameParts)) {
+                    break;
                 }
 
                 if (! $this->canMapAtIndex($parts, $part, $k)) {
@@ -567,6 +562,24 @@ class SuffixMapper extends AbstractMapper
         }
 
         return $prefix;
+    }
+
+    /**
+     * @param  PartArray  $parts
+     * @param  array<int, string>  $spanOpenerPrefix
+     * @param  PartArray|null  $nicknameParts
+     */
+    private function isMappedNickname(array $parts, int $index, array $spanOpenerPrefix, ?array &$nicknameParts): bool
+    {
+        foreach ($spanOpenerPrefix as $column) {
+            if (($column[$index] ?? "\0") === "\1") {
+                $nicknameParts ??= (new NicknameMapper($this->spanDelimiters))->mapKeepingTokenIndexes($parts);
+
+                return ($nicknameParts[$index] ?? null) instanceof Nickname;
+            }
+        }
+
+        return false;
     }
 
     /**

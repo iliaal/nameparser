@@ -2,8 +2,10 @@
 
 namespace Iliaal\NameParser;
 
+use Iliaal\NameParser\Mapper\NicknameMapper;
 use Iliaal\NameParser\Mapper\SuffixMapper;
 use Iliaal\NameParser\Part\AbstractPart;
+use Iliaal\NameParser\Part\Nickname;
 use Iliaal\NameParser\Part\Suffix;
 
 final class CommaCredentialTail
@@ -13,12 +15,14 @@ final class CommaCredentialTail
      * @param  \Closure(string): bool  $isUnknownCandidate  per-parse memoized unknown-candidate test
      * @param  \Closure(list<string>, bool): array<int, AbstractPart|string>  $mapSuffixes  suffix-mapper ride for mixed segments
      * @param  \Closure(string): bool|null  $isCredentialRider  per-parse memoized rider test; Text::isCredentialTailRider() when null
+     * @param  array<string, string>  $nicknameDelimiters  delimiters used by the given-name parser
      */
     public function __construct(
         private array $suffixes,
         private \Closure $isUnknownCandidate,
         private \Closure $mapSuffixes,
         private ?\Closure $isCredentialRider = null,
+        private array $nicknameDelimiters = NicknameMapper::DEFAULT_DELIMITERS,
     ) {}
 
     /**
@@ -26,6 +30,8 @@ final class CommaCredentialTail
      * credential (dictionary suffix under the casing rule, or an all-caps
      * unknown-credential candidate) becomes Suffix parts; the rest are returned
      * verbatim to fold back into the given segment.
+     * If a dictionary suffix anchors the tail, remove placeholder and punctuation
+     * tokens on the given side only when they are outside a closed nickname.
      *
      * Unknown all-caps candidates ride only inside a contiguous credential run
      * anchored by a real dictionary suffix: post-anchor pure candidate segments
@@ -158,17 +164,34 @@ final class CommaCredentialTail
 
         $appendParts(self::flattenCandidateRuns($pendingCandidateRuns, false));
 
-        // Any tail anchor drops placeholders and punctuation across the whole
-        // given side. The surname segment is never purged; no anchor means no purge.
-        if ($hasCredentialAnchor) {
-            $parts = array_values(array_filter(
-                $parts,
-                static fn(AbstractPart|string $part): bool => ! is_string($part)
-                    || ! Text::isCredentialTailNoise($part),
-            ));
+        return $hasCredentialAnchor ? $this->dropNoiseOutsideNicknames($parts) : $parts;
+    }
+
+    /**
+     * Remove placeholders and punctuation only outside matched nickname spans.
+     * Keep the original tokens for the given-name mapper to extract the nickname.
+     *
+     * @param  array<int, AbstractPart|string>  $parts
+     * @return array<int, AbstractPart|string>
+     */
+    private function dropNoiseOutsideNicknames(array $parts): array
+    {
+        $nicknameParts = null;
+        $filtered = [];
+
+        foreach ($parts as $index => $part) {
+            if (is_string($part) && Text::isCredentialTailNoise($part)) {
+                $nicknameParts ??= (new NicknameMapper($this->nicknameDelimiters))
+                    ->mapKeepingTokenIndexes($parts);
+                if (! (($nicknameParts[$index] ?? null) instanceof Nickname)) {
+                    continue;
+                }
+            }
+
+            $filtered[] = $part;
         }
 
-        return $parts;
+        return $filtered;
     }
 
     /**
