@@ -814,6 +814,12 @@ class Parser
     {
         $whitespace = $this->getWhitespace();
 
+        // Printable ASCII with single interior spaces is already normalized.
+        if ($whitespace === " \r\n\t"
+            && preg_match('/\A[\x21-\x7e]++(?: [\x21-\x7e]++)*+\z/', $name) === 1) {
+            return $name;
+        }
+
         // A direct call can carry bytes parse() would have scrubbed; /u collapse needs valid UTF-8.
         if (! mb_check_encoding($name, 'UTF-8')) {
             $name = mb_scrub($name, 'UTF-8');
