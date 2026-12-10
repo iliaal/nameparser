@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Building a `Parser` no longer re-validates the same nickname-delimiter table in every mapper and segment parser. When a new `Parser` is created for each name, CPU per name drops by about 15-20% on the test-suite corpus. A reused `Parser` is unaffected. Parsed results are unchanged.
 - Confidence assessment shares one token-case analysis pass for uppercase and lowercase uniformity, stopping once neither is possible. Ambiguity notes and parsing behavior are unchanged.
 - Confidence assessment skips uniform-case analysis when no token matches an ambiguous credential in the configured suffix dictionary. Ambiguity notes and parsed fields are unchanged.
+- Skip nickname scanning in `Confidence::assess()` when normalized input contains commas, the configured nickname delimiters are single-byte, and no opener is present. On an x86-64 Linux sample of comma-formatted NPI names, standalone confidence assessment fell from 7.06 to 3.90 µs per row with identical notes.
 
 ### Fixed
 
