@@ -108,6 +108,8 @@ class Parser
      */
     private array $preSplitTailStack = [];
 
+    private ?SalutationMapper $leadingSalutationMapper = null;
+
     /**
      * @param  array<int, LanguageInterface>  $languages
      */
@@ -723,6 +725,7 @@ class Parser
         $this->suffixes = null;
         $this->salutations = null;
         $this->connectors = null;
+        $this->leadingSalutationMapper = null;
 
         if (! $this->customMappers) {
             $this->mappers = [];
@@ -941,12 +944,27 @@ class Parser
      */
     private function peelLeadingSalutations(array &$tokens): array
     {
-        $mapped = (new SalutationMapper(
-            $this->getSalutations(),
-            suffixes: $this->getSuffixes(),
-            nicknameDelimiters: $this->getNicknameDelimiters(),
-            connectors: $this->getConnectors(),
-        ))->map($tokens);
+        // Subclass getters can change without a config setter.
+        $cacheable = $this::class === self::class;
+        $mapper = $cacheable ? $this->leadingSalutationMapper : null;
+        if ($mapper === null) {
+            $mapper = new SalutationMapper(
+                $this->getSalutations(),
+                suffixes: $this->getSuffixes(),
+                nicknameDelimiters: $this->getNicknameDelimiters(),
+                connectors: $this->getConnectors(),
+            );
+            if ($cacheable) {
+                $this->leadingSalutationMapper = $mapper;
+            }
+        }
+
+        // There is nothing to peel if the first token cannot start a title.
+        if ($cacheable && (! isset($tokens[0]) || ! $mapper->mayStartLeadingSalutation($tokens[0]))) {
+            return [];
+        }
+
+        $mapped = $mapper->map($tokens);
         $offset = 0;
         $peeled = [];
         $sawSalutation = false;
