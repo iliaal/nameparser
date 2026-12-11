@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Confidence assessment skips uniform-case analysis when no token matches an ambiguous credential in the configured suffix dictionary. Ambiguity notes and parsed fields are unchanged.
 - Skip nickname scanning in `Confidence::assess()` when normalized input contains commas, the configured nickname delimiters are single-byte, and no opener is present. On an x86-64 Linux sample of comma-formatted NPI names, standalone confidence assessment fell from 7.06 to 3.90 µs per row with identical notes.
 - Non-strict getters on the built-in `Name` class resolve the part type once per call. Exporting 180 already-parsed names with `toArray()` took 0.558 ms instead of 0.833 ms on AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28), with identical fields. Subclass type overrides and strict surname lookup are unchanged.
+- `Name::toArray()` groups fields in one pass when the name and all object parts are built-in classes. On AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28), exporting 180 already-parsed NPI names took 0.205 ms instead of 0.538 ms, with identical fields. Custom names and parts retain their getter path.
 
 ### Fixed
 

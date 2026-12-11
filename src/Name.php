@@ -5,10 +5,12 @@ namespace Iliaal\NameParser;
 use Iliaal\NameParser\Part\AbstractPart;
 use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\GivenNamePart;
+use Iliaal\NameParser\Part\Ignored;
 use Iliaal\NameParser\Part\Initial;
 use Iliaal\NameParser\Part\Lastname;
 use Iliaal\NameParser\Part\LastnamePrefix;
 use Iliaal\NameParser\Part\Middlename;
+use Iliaal\NameParser\Part\MiddlenamePrefix;
 use Iliaal\NameParser\Part\Nickname;
 use Iliaal\NameParser\Part\Salutation;
 use Iliaal\NameParser\Part\SalutationConnector;
@@ -31,6 +33,20 @@ class Name
         'Nickname' => Nickname::class,
         'Salutation' => Salutation::class,
         'Suffix' => Suffix::class,
+    ];
+
+    private const array EXPORT_KEYS = [
+        Salutation::class => 'salutation',
+        SalutationConnector::class => 'salutation',
+        Firstname::class => 'firstname',
+        Initial::class => 'initials',
+        Middlename::class => 'middlename',
+        MiddlenamePrefix::class => 'middlename',
+        LastnamePrefix::class => 'lastname_prefix',
+        Lastname::class => 'lastname',
+        Suffix::class => 'suffix',
+        Nickname::class => 'nickname',
+        Ignored::class => '',
     ];
 
     /**
@@ -240,6 +256,55 @@ class Name
     }
 
     /**
+     * @return array{salutation: string, firstname: string, initials: string, middlename: string, lastname_prefix: string, lastname: string, suffix: string, nickname: string, given_name: string, full_name: string}|null
+     */
+    private function exportBuiltInParts(): ?array
+    {
+        // Use the ordinary getters for custom parts, whose normalization may
+        // be overridden. Check every part before calling normalize() on any.
+        foreach ($this->parts as $part) {
+            if ($part instanceof AbstractPart && ! isset(self::EXPORT_KEYS[$part::class])) {
+                return null;
+            }
+        }
+
+        $groups = [];
+        foreach ($this->parts as $part) {
+            if (! $part instanceof AbstractPart) {
+                continue;
+            }
+
+            $key = self::EXPORT_KEYS[$part::class];
+            if ($key === '' || ($value = $part->normalize()) === '') {
+                continue;
+            }
+
+            $groups[$key][] = $value;
+            if ($part instanceof GivenNamePart) {
+                $groups['given_name'][] = $value;
+            } elseif ($key === 'lastname_prefix') {
+                $groups['lastname'][] = $value;
+            }
+        }
+
+        $given = implode(' ', $groups['given_name'] ?? []);
+        $last = implode(' ', $groups['lastname'] ?? []);
+
+        return [
+            'salutation' => implode(' ', $groups['salutation'] ?? []),
+            'firstname' => implode(' ', $groups['firstname'] ?? []),
+            'initials' => implode(' ', $groups['initials'] ?? []),
+            'middlename' => implode(' ', $groups['middlename'] ?? []),
+            'lastname_prefix' => implode(' ', $groups['lastname_prefix'] ?? []),
+            'lastname' => $last,
+            'suffix' => implode(' ', $groups['suffix'] ?? []),
+            'nickname' => implode(' ', $groups['nickname'] ?? []),
+            'given_name' => $given,
+            'full_name' => $given === '' || $last === '' ? $given . $last : $given . ' ' . $last,
+        ];
+    }
+
+    /**
      * every part under a stable key set, with an empty string when the part is
      * absent. Unlike getAll(), no key is ever omitted.
      *
@@ -250,6 +315,10 @@ class Name
      */
     public function toArray(): array
     {
+        if (static::class === self::class && ($fields = $this->exportBuiltInParts()) !== null) {
+            return $fields;
+        }
+
         return [
             'salutation' => $this->getSalutation(),
             'firstname' => $this->getFirstname(),

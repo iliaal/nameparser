@@ -6,10 +6,12 @@ use Iliaal\NameParser\Name;
 use Iliaal\NameParser\Parser;
 use Iliaal\NameParser\Part\AbstractPart;
 use Iliaal\NameParser\Part\Firstname;
+use Iliaal\NameParser\Part\Ignored;
 use Iliaal\NameParser\Part\Initial;
 use Iliaal\NameParser\Part\Lastname;
 use Iliaal\NameParser\Part\LastnamePrefix;
 use Iliaal\NameParser\Part\Middlename;
+use Iliaal\NameParser\Part\MiddlenamePrefix;
 use Iliaal\NameParser\Part\Nickname;
 use Iliaal\NameParser\Part\Salutation;
 use Iliaal\NameParser\Part\SalutationConnector;
@@ -172,6 +174,67 @@ class NameTest extends TestCase
         $this->assertSame('Delft', $name->getLastname(true));
         $given->setValue('ava');
         $this->assertSame('Ava L. van Delft', $name->toArray()['full_name']);
+    }
+
+    public function testArrayExportRetainsAllBuiltInFieldsInOrder(): void
+    {
+        $given = new Firstname('ada');
+        $name = new Name([
+            new Salutation('mr', 'Mr.'),
+            new SalutationConnector('and', 'and'),
+            new Salutation('mrs', 'Mrs.'),
+            new LastnamePrefix('van', 'van'),
+            new Initial('L.'),
+            'unmapped',
+            new Ignored('another connector'),
+            $given,
+            new Middlename('Marie'),
+            new MiddlenamePrefix('del', 'del'),
+            new Middlename('Carmen'),
+            new Nickname(''),
+            new Nickname('0'),
+            new Lastname('Delft'),
+            new Suffix('jr', 'Jr.'),
+        ]);
+
+        $this->assertSame([
+            'salutation' => 'Mr. and Mrs.',
+            'firstname' => 'Ada',
+            'initials' => 'L.',
+            'middlename' => 'Marie del Carmen',
+            'lastname_prefix' => 'van',
+            'lastname' => 'van Delft',
+            'suffix' => 'Jr.',
+            'nickname' => '0',
+            'given_name' => 'L. Ada Marie del Carmen',
+            'full_name' => 'L. Ada Marie del Carmen van Delft',
+        ], $name->toArray());
+        $given->setValue('ava');
+        $this->assertSame('L. Ava Marie del Carmen van Delft', $name->toArray()['full_name']);
+        $name->setParts([new Lastname('Delft')]);
+        $this->assertSame('Delft', $name->toArray()['full_name']);
+        $name->setParts([$given]);
+        $this->assertSame('Ava', $name->toArray()['full_name']);
+        $name->setParts([]);
+        $this->assertSame('', $name->toArray()['full_name']);
+    }
+
+    public function testArrayExportPreservesCustomPartNormalizationCalls(): void
+    {
+        $custom = new class ('custom') extends Firstname {
+            private int $calls = 0;
+
+            #[\Override]
+            public function normalize(): string
+            {
+                return 'Custom' . ++$this->calls;
+            }
+        };
+        $fields = (new Name([new Lastname('Delft'), $custom]))->toArray();
+
+        $this->assertSame('Custom1', $fields['firstname']);
+        $this->assertSame('Custom2', $fields['given_name']);
+        $this->assertSame('Custom3 Delft', $fields['full_name']);
     }
 
     public function testSubclassIsTypeOverrideIsHonoredByGetters(): void
