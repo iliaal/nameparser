@@ -155,6 +155,25 @@ class NameTest extends TestCase
         $this->assertSame('J. Peter M. Schuler', $name->getFullName());
     }
 
+    public function testBuiltInExportReadsLivePartsAndKeepsInclusiveAndStrictLastnames(): void
+    {
+        $given = new class ('ada') extends Firstname {};
+        $name = new Name([
+            new LastnamePrefix('van', 'van'),
+            'unmapped',
+            $given,
+            new Initial('L.'),
+            new Lastname('Delft'),
+        ]);
+
+        $fields = $name->toArray();
+        $this->assertSame('Ada L.', $fields['given_name']);
+        $this->assertSame('van Delft', $fields['lastname']);
+        $this->assertSame('Delft', $name->getLastname(true));
+        $given->setValue('ava');
+        $this->assertSame('Ava L. van Delft', $name->toArray()['full_name']);
+    }
+
     public function testSubclassIsTypeOverrideIsHonoredByGetters(): void
     {
         $name = new class ([new Firstname('John'), new Lastname('Smith')]) extends Name {
@@ -171,5 +190,6 @@ class NameTest extends TestCase
 
         $this->assertSame('John', $name->getFirstname());
         $this->assertSame('', $name->getLastname());
+        $this->assertSame('', $name->toArray()['lastname']);
     }
 }

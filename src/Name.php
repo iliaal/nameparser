@@ -482,9 +482,12 @@ class Name
     protected function export(string $type, bool $strict = false): string
     {
         $matched = [];
+        // Built-in, non-strict exports can resolve the part class once.
+        // Subclasses still dispatch through their isType() override.
+        $className = ! $strict && static::class === self::class ? (self::TYPE_MAP[$type] ?? null) : null;
 
         foreach ($this->parts as $part) {
-            if ($part instanceof AbstractPart && $this->isType($part, $type, $strict)) {
+            if ($className !== null ? $part instanceof $className : ($part instanceof AbstractPart && $this->isType($part, $type, $strict))) {
                 $normalized = $part->normalize();
                 if ($normalized !== '') {
                     $matched[] = $normalized;
