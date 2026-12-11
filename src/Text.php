@@ -304,6 +304,15 @@ final class Text
      */
     public static function analyzeToken(string $word): array
     {
+        if (preg_match('/\A[A-Za-z]+\z/', $word) === 1) {
+            return [
+                'letters' => $word,
+                'upper' => $word === strtoupper($word),
+                'lower' => $word === strtolower($word),
+                'cased' => true,
+            ];
+        }
+
         $letters = self::letters($word);
 
         if ($letters === '') {
@@ -369,6 +378,10 @@ final class Text
      */
     public static function isUpperCase(string $word): bool
     {
+        if (preg_match('/\A[A-Za-z]+\z/', $word) === 1) {
+            return strspn($word, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') === strlen($word);
+        }
+
         $letters = self::letters($word);
 
         return $letters !== ''
@@ -381,6 +394,10 @@ final class Text
      */
     public static function isLowerCase(string $word): bool
     {
+        if (preg_match('/\A[A-Za-z]+\z/', $word) === 1) {
+            return strspn($word, 'abcdefghijklmnopqrstuvwxyz') === strlen($word);
+        }
+
         $letters = self::letters($word);
 
         return $letters !== ''
@@ -394,6 +411,10 @@ final class Text
      */
     public static function isCased(string $word): bool
     {
+        if (preg_match('/\A[A-Za-z]+\z/', $word) === 1) {
+            return true;
+        }
+
         $letters = self::letters($word);
 
         return $letters !== ''
