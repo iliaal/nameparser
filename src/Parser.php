@@ -816,7 +816,7 @@ class Parser
 
         // Printable ASCII with single interior spaces is already normalized.
         if ($whitespace === " \r\n\t"
-            && preg_match('/\A[\x21-\x7e]++(?: [\x21-\x7e]++)*+\z/', $name) === 1) {
+            && preg_match(Text::NORMALIZED_ASCII_NAME_PATTERN, $name) === 1) {
             return $name;
         }
 

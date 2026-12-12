@@ -48,11 +48,17 @@ class Confidence
         ?array $connectors = null,
     ): array {
         Text::assertInputByteBudget($original);
-        if ($whitespace !== null) {
-            Text::assertValidWhitespace($whitespace);
+        if (($whitespace === null || $whitespace === " \r\n\t")
+            && preg_match(Text::NORMALIZED_ASCII_NAME_PATTERN, $original) === 1) {
+            $validUtf8 = true;
+            $normalized = $original;
+        } else {
+            if ($whitespace !== null) {
+                Text::assertValidWhitespace($whitespace);
+            }
+            $validUtf8 = mb_check_encoding($original, 'UTF-8');
+            $normalized = self::normalize($original, $whitespace);
         }
-        $validUtf8 = mb_check_encoding($original, 'UTF-8');
-        $normalized = self::normalize($original, $whitespace);
 
         if ($tokens !== null) {
             self::assertSuppliedTokenBudgets($tokens);
