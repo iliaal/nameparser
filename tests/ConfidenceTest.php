@@ -282,6 +282,22 @@ class ConfidenceTest extends TestCase
         Confidence::assess('Lord Ashcroft', whitespace: $whitespace);
     }
 
+    public function testAsciiConfidenceShortcutKeepsWhitespaceAndControlRules(): void
+    {
+        $ambiguous = [
+            'ambiguous' => true,
+            'notes' => ["'DO' could be a name or a credential; input casing is uniform"],
+        ];
+
+        $this->assertSame($ambiguous, Confidence::assess('JANE DOE DO'));
+        $this->assertSame($ambiguous, Confidence::assess('JANE DOE DO', whitespace: " \r\n\t"));
+        $this->assertSame($ambiguous, Confidence::assess("JANE  DOE\tDO"));
+        $this->assertSame($ambiguous, Confidence::assess("JANE DOE D\x1fO"));
+        $this->assertSame($ambiguous, Confidence::assess("JANE DOE\u{2028}DO"));
+        $this->assertSame($ambiguous, Confidence::assess('JANE;DOE;DO', whitespace: ';'));
+        $this->assertSame(['ambiguous' => false, 'notes' => []], Confidence::assess('JANE;DOE;DO'));
+    }
+
     public function testNulWhitespaceIsStrippedBeforeConfidenceTokenization(): void
     {
         $this->assertSame(

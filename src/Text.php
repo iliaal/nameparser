@@ -13,6 +13,11 @@ final class Text
 
     public const int MAX_INPUT_TOKENS = 65536;
 
+    /**
+     * Printable ASCII with only single interior spaces needs no normalization.
+     */
+    public const string NORMALIZED_ASCII_NAME_PATTERN = '/\A[\x21-\x7e]++(?: [\x21-\x7e]++)*+\z/';
+
     private const int MAX_NICKNAME_DELIMITER_BYTES = 64;
 
     private const int MAX_NICKNAME_DELIMITER_PAIRS = 32;
