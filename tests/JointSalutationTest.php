@@ -2,9 +2,12 @@
 
 namespace Tests\Iliaal\NameParser;
 
+use Iliaal\NameParser\Name;
 use Iliaal\NameParser\Parser;
 use Iliaal\NameParser\Part\Ignored;
 use Iliaal\NameParser\Part\Lastname;
+use Iliaal\NameParser\Part\Salutation;
+use Iliaal\NameParser\Part\SalutationConnector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -111,6 +114,48 @@ class JointSalutationTest extends TestCase
                 'firstname' => 'Andrew', 'middlename' => 'Sally', 'lastname' => 'van der Berg',
             ]],
         ];
+    }
+
+    public function testSalutationGroupsKeepCustomNormalizationOrderAndSpacing(): void
+    {
+        /** @var \ArrayObject<int, string> $trace */
+        $trace = new \ArrayObject();
+        $custom = static function (string $label) use ($trace): Salutation {
+            return new class ($label, $trace) extends Salutation {
+                private int $calls = 0;
+
+                /**
+                 * @param \ArrayObject<int, string> $trace
+                 */
+                public function __construct(string $label, private \ArrayObject $trace)
+                {
+                    parent::__construct($label);
+                }
+
+                #[\Override]
+                public function normalize(): string
+                {
+                    $label = $this->getValue();
+                    $this->trace->append($label);
+
+                    return ++$this->calls === 1 ? $label : "$label.";
+                }
+            };
+        };
+
+        $name = new Name([
+            new SalutationConnector('&'),
+            $custom('Rev'),
+            new Salutation(''),
+            $custom('Dr'),
+            new SalutationConnector('&'),
+            new SalutationConnector('&'),
+            $custom('Mrs'),
+            new SalutationConnector('&'),
+        ]);
+
+        $this->assertSame(['Rev. Dr.', 'Mrs.'], $name->getSalutations());
+        $this->assertSame(['Rev', 'Dr', 'Mrs', 'Rev', 'Dr', 'Mrs'], $trace->getArrayCopy());
     }
 
     public function testIgnoredTokensStayVisibleInGetParts(): void

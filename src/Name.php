@@ -420,17 +420,24 @@ class Name
      */
     public function getSalutations(): array
     {
-        return array_map(
-            static function (array $group): string {
-                $values = array_map(
-                    static fn(Salutation $part): string => $part->normalize(),
-                    $group,
-                );
+        $salutations = [];
 
-                return implode(' ', $values);
-            },
-            $this->getSalutationGroups(),
-        );
+        foreach ($this->getSalutationGroups() as $group) {
+            if (count($group) === 1) {
+                $salutations[] = $group[0]->normalize();
+
+                continue;
+            }
+
+            $values = [];
+            foreach ($group as $part) {
+                $values[] = $part->normalize();
+            }
+
+            $salutations[] = implode(' ', $values);
+        }
+
+        return $salutations;
     }
 
     /**
