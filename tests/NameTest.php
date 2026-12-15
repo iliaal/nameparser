@@ -70,6 +70,48 @@ class NameTest extends TestCase
         );
     }
 
+    public function testFullNameKeepsZeroAndInvokesBothGettersInOrder(): void
+    {
+        $name = new class extends Name {
+            public string $given = '';
+            public string $last = '';
+            /**
+             * @var list<string>
+             */
+            public array $calls = [];
+
+            #[\Override]
+            public function getGivenName(): string
+            {
+                $this->calls[] = 'given';
+
+                return $this->given;
+            }
+
+            #[\Override]
+            public function getLastname(bool $pure = false): string
+            {
+                $this->calls[] = 'last';
+
+                return $this->last;
+            }
+        };
+
+        foreach ([
+            ['', '', ''],
+            ['0', '', '0'],
+            ['', '0', '0'],
+            ['0', '0', '0 0'],
+            ['Mina J.', 'van Delft', 'Mina J. van Delft'],
+        ] as [$given, $last, $expected]) {
+            $name->given = $given;
+            $name->last = $last;
+            $name->calls = [];
+            $this->assertSame($expected, $name->getFullName());
+            $this->assertSame(['given', 'last'], $name->calls);
+        }
+    }
+
     public function testGetNickname(): void
     {
         $name = new Name([
