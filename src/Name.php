@@ -368,12 +368,13 @@ class Name
      */
     public function getFullName(): string
     {
-        $parts = array_filter(
-            [$this->getGivenName(), $this->getLastname()],
-            static fn(string $part): bool => $part !== '',
-        );
+        $given = $this->getGivenName();
+        $last = $this->getLastname();
+        if ($given === '') {
+            return $last;
+        }
 
-        return implode(' ', $parts);
+        return $last === '' ? $given : $given . ' ' . $last;
     }
 
     public function getFirstname(): string

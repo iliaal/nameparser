@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `Name::getSalutations()` renders honorific groups without mapping callbacks and avoids a temporary array for single-title groups. On PHP 8.4.28 and AMD EPYC 9V74 Linux x86-64, reading ten already-parsed contact names with single, stacked, or joint honorifics took 292 ns instead of 503 ns per name. Output is unchanged.
+- `Name::getFullName()` joins nonempty given and last names directly. Reading 180 already-parsed contacts took 0.152 ms instead of 0.196 ms per batch on AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28). Output is unchanged.
 - Do not retain oversized rejected nickname delimiters in the sanitizer cache. Sanitized results are unchanged.
 - Reuse each Unicode case conversion while detecting internal case transitions in name parts. Normalized spelling, including mixed-case names, is unchanged.
 - Built-in first, middle, last, and nickname parts skip Unicode title-casing for single-word lowercase, uppercase, or title-case ASCII text up to 256 bytes. On Linux x86-64, `parse()->toArray()` fell from 30.44 to 26.53 µs per name on the NPI fixtures, with identical output.
