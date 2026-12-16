@@ -253,6 +253,16 @@ class NameTest extends TestCase
         ], $name->toArray());
         $given->setValue('ava');
         $this->assertSame('L. Ava Marie del Carmen van Delft', $name->toArray()['full_name']);
+        $this->assertSame([
+            'salutation' => 'Mr. and Mrs.',
+            'firstname' => 'Ava',
+            'nickname' => '0',
+            'middlename' => 'Marie del Carmen',
+            'initials' => 'L.',
+            'lastname' => 'van Delft',
+            'suffix' => 'Jr.',
+        ], $name->getAll());
+        $this->assertSame('Mr. and Mrs. Ava (0) Marie del Carmen L. van Delft Jr.', (string) $name);
         $name->setParts([new Lastname('Delft')]);
         $this->assertSame('Delft', $name->toArray()['full_name']);
         $name->setParts([$given]);
@@ -277,6 +287,10 @@ class NameTest extends TestCase
         $this->assertSame('Custom1', $fields['firstname']);
         $this->assertSame('Custom2', $fields['given_name']);
         $this->assertSame('Custom3 Delft', $fields['full_name']);
+        $this->assertSame(
+            ['firstname' => 'Custom4', 'lastname' => 'Delft'],
+            (new Name([new Lastname('Delft'), $custom]))->getAll(),
+        );
     }
 
     public function testSubclassIsTypeOverrideIsHonoredByGetters(): void

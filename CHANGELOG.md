@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `Name::getAll()` and string conversion group fields in one pass for built-in names with built-in parts. Exporting 185 already-parsed contacts took 0.290 ms instead of 0.389 ms per batch, and formatting them took 0.265 ms instead of 0.391 ms, on AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28). Output and custom getter dispatch are unchanged.
 - `Name::getSalutations()` renders honorific groups without mapping callbacks and avoids a temporary array for single-title groups. On PHP 8.4.28 and AMD EPYC 9V74 Linux x86-64, reading ten already-parsed contact names with single, stacked, or joint honorifics took 292 ns instead of 503 ns per name. Output is unchanged.
 - `Name::getFullName()` joins nonempty given and last names directly. Reading 180 already-parsed contacts took 0.152 ms instead of 0.196 ms per batch on AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28). Output is unchanged.
 - Do not retain oversized rejected nickname delimiters in the sanitizer cache. Sanitized results are unchanged.
