@@ -298,6 +298,20 @@ class ConfidenceTest extends TestCase
         $this->assertSame(['ambiguous' => false, 'notes' => []], Confidence::assess('JANE;DOE;DO'));
     }
 
+    public function testSpaceTokenizationKeepsNotesAtTheShortSegmentBoundary(): void
+    {
+        $expected = ['ambiguous' => true, 'notes' => ["'do' could be a name or a credential; input casing is uniform"]];
+
+        foreach ([4095, 4096, 4097] as $bytes) {
+            // Disable whitespace collapse so the interior run reaches the tokenizer.
+            $input = 'jane' . str_repeat(' ', $bytes - 6) . 'do';
+
+            $this->assertSame($expected, Confidence::assess($input, whitespace: ''));
+        }
+
+        $this->assertSame(['ambiguous' => false, 'notes' => []], Confidence::assess("jane\tdo", whitespace: ''));
+    }
+
     public function testNulWhitespaceIsStrippedBeforeConfidenceTokenization(): void
     {
         $this->assertSame(

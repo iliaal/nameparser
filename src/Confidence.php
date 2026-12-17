@@ -420,6 +420,11 @@ class Confidence
      */
     private static function tokenizeWords(string $text): array
     {
+        // Bound the eager split; long segments still stop as soon as the token cap is crossed.
+        if (strlen($text) <= 4096 && ($shortTokens = preg_split('/ +/', $text, -1, PREG_SPLIT_NO_EMPTY)) !== false) {
+            return $shortTokens;
+        }
+
         $tokens = [];
         $length = strlen($text);
         $tokenStart = null;
