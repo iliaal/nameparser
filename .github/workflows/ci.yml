@@ -33,7 +33,7 @@ jobs:
           tools: composer:v2
       # This immutable upstream commit resolves PHP 8.6 to the stable channel.
       - if: matrix.php == '8.6'
-        uses: shivammathur/setup-php@3c21e10268bafaf84c59e8f4e65b39acacb62ca4 # main
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring
