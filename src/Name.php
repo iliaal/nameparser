@@ -256,9 +256,9 @@ class Name
     }
 
     /**
-     * @return array{salutation: string, firstname: string, initials: string, middlename: string, lastname_prefix: string, lastname: string, suffix: string, nickname: string, given_name: string, full_name: string}|null
+     * @return array<string, string>|null
      */
-    private function exportBuiltInParts(): ?array
+    private function groupBuiltInParts(bool $includeExtraFields): ?array
     {
         // Use the ordinary getters for custom parts, whose normalization may
         // be overridden. Check every part before calling normalize() on any.
@@ -279,26 +279,56 @@ class Name
                 continue;
             }
 
-            $groups[$key][] = $value;
-            if ($part instanceof GivenNamePart) {
-                $groups['given_name'][] = $value;
-            } elseif ($key === 'lastname_prefix') {
-                $groups['lastname'][] = $value;
+            if ($key === 'lastname_prefix') {
+                if (isset($groups['lastname'])) {
+                    $groups['lastname'] .= ' ' . $value;
+                } else {
+                    $groups['lastname'] = $value;
+                }
+                if (! $includeExtraFields) {
+                    continue;
+                }
+            }
+
+            if (isset($groups[$key])) {
+                $groups[$key] .= ' ' . $value;
+            } else {
+                $groups[$key] = $value;
+            }
+            if ($includeExtraFields && $part instanceof GivenNamePart) {
+                if (isset($groups['given_name'])) {
+                    $groups['given_name'] .= ' ' . $value;
+                } else {
+                    $groups['given_name'] = $value;
+                }
             }
         }
 
-        $given = implode(' ', $groups['given_name'] ?? []);
-        $last = implode(' ', $groups['lastname'] ?? []);
+        return $groups;
+    }
+
+    /**
+     * @return array{salutation: string, firstname: string, initials: string, middlename: string, lastname_prefix: string, lastname: string, suffix: string, nickname: string, given_name: string, full_name: string}|null
+     */
+    private function exportBuiltInParts(): ?array
+    {
+        $groups = $this->groupBuiltInParts(true);
+        if ($groups === null) {
+            return null;
+        }
+
+        $given = $groups['given_name'] ?? '';
+        $last = $groups['lastname'] ?? '';
 
         return [
-            'salutation' => implode(' ', $groups['salutation'] ?? []),
-            'firstname' => implode(' ', $groups['firstname'] ?? []),
-            'initials' => implode(' ', $groups['initials'] ?? []),
-            'middlename' => implode(' ', $groups['middlename'] ?? []),
-            'lastname_prefix' => implode(' ', $groups['lastname_prefix'] ?? []),
+            'salutation' => $groups['salutation'] ?? '',
+            'firstname' => $groups['firstname'] ?? '',
+            'initials' => $groups['initials'] ?? '',
+            'middlename' => $groups['middlename'] ?? '',
+            'lastname_prefix' => $groups['lastname_prefix'] ?? '',
             'lastname' => $last,
-            'suffix' => implode(' ', $groups['suffix'] ?? []),
-            'nickname' => implode(' ', $groups['nickname'] ?? []),
+            'suffix' => $groups['suffix'] ?? '',
+            'nickname' => $groups['nickname'] ?? '',
             'given_name' => $given,
             'full_name' => $given === '' || $last === '' ? $given . $last : $given . ' ' . $last,
         ];
@@ -338,6 +368,23 @@ class Name
      */
     public function getAll(bool $format = false): array
     {
+        if (static::class === self::class && ($groups = $this->groupBuiltInParts(false)) !== null) {
+            $nickname = $groups['nickname'] ?? '';
+
+            return array_filter(
+                [
+                    'salutation' => $groups['salutation'] ?? '',
+                    'firstname' => $groups['firstname'] ?? '',
+                    'nickname' => $format && $nickname !== '' ? '(' . $nickname . ')' : $nickname,
+                    'middlename' => $groups['middlename'] ?? '',
+                    'initials' => $groups['initials'] ?? '',
+                    'lastname' => $groups['lastname'] ?? '',
+                    'suffix' => $groups['suffix'] ?? '',
+                ],
+                static fn(string $value): bool => $value !== '',
+            );
+        }
+
         return array_filter(
             [
                 'salutation' => $this->getSalutation(),
