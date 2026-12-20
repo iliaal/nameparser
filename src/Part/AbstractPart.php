@@ -63,9 +63,16 @@ abstract class AbstractPart
         if (
             strlen($word) <= 256
             && in_array($this::class, [Firstname::class, Lastname::class, Middlename::class, Nickname::class], true)
-            && preg_match('/\A(?:[A-Z]?[a-z]+|[A-Z]+)\z/', $word) === 1
         ) {
-            return $this->camelcaseCache = ucfirst(strtolower($word));
+            if (preg_match('/\A(?:[A-Z]?[a-z]+|[A-Z]+)\z/', $word) === 1) {
+                return $this->camelcaseCache = ucfirst(strtolower($word));
+            }
+
+            // These ASCII separators form the same letter runs as the
+            // Unicode callback. Keep internally mixed runs on that path.
+            if (preg_match("/\A(?:[A-Z]?[a-z]+|[A-Z]+)(?:[ '-]+(?:[A-Z]?[a-z]+|[A-Z]+))+\z/", $word) === 1) {
+                return $this->camelcaseCache = ucwords(strtolower($word), " '-");
+            }
         }
 
         $caseShape = preg_replace('/\p{M}/u', '', $word) ?? $word;
