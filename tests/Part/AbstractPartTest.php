@@ -51,6 +51,19 @@ class AbstractPartTest extends TestCase
         $this->assertSame(['Alpha', 'Beta'], $part->camelcaseBoth());
     }
 
+    public function testCompoundKeepsSubclassCallbackDispatch(): void
+    {
+        $part = new class ("O'BRIEN-SMITH") extends Lastname {
+            #[\Override]
+            protected function camelcaseReplace(array $matches): string
+            {
+                return '[' . $matches[0] . ']';
+            }
+        };
+
+        $this->assertSame("[O]'[BRIEN]-[SMITH]", $part->normalize());
+    }
+
     #[DataProvider('camelcaseProvider')]
     public function testCamelcaseDetection(string $input, string $expected): void
     {
@@ -71,6 +84,11 @@ class AbstractPartTest extends TestCase
         yield 'uncased prefix with internal transition' => ['山田aB', '山田aB'];
         yield 'combining accent with internal transition' => ["McDo\u{0301}nald", "McDo\u{0301}nald"];
         yield 'ASCII punctuation' => ['ANNE-MARIE', 'Anne-Marie'];
+        yield 'ASCII apostrophe' => ["O'BRIEN", "O'Brien"];
+        yield 'ASCII mixed runs and spaces' => ["de la O'NEILL-SMITH", "De La O'Neill-Smith"];
+        yield 'preserve repeated separators' => ["jean--luc  o'brien", "Jean--Luc  O'Brien"];
+        yield 'mixed case keeps the whole compound spelling' => ["McDonald-o'brien", "McDonald-o'brien"];
+        yield 'Unicode compound' => ['élodie-anne', 'Élodie-Anne'];
         yield 'non-ASCII uppercase' => ['ÉLOÏSE', 'Éloïse'];
         yield 'punctuation only' => ['---', '---'];
         yield 'empty' => ['', ''];
