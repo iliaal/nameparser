@@ -316,6 +316,20 @@ class ConfidenceTest extends TestCase
         );
     }
 
+    public function testWordTokenizerOnlySplitsAsciiSpacesAndKeepsTheFinalToken(): void
+    {
+        $tokenize = new \ReflectionMethod(Confidence::class, 'tokenizeWords');
+
+        $this->assertSame([], $tokenize->invoke(null, ''));
+        $this->assertSame([], $tokenize->invoke(null, '   '));
+        $this->assertSame(['García', "Ana\tMaría", 'do'], $tokenize->invoke(null, "  García   Ana\tMaría do"));
+        $this->assertSame(['García', "Ana\u{00A0}María"], $tokenize->invoke(null, "García Ana\u{00A0}María  "));
+        $this->assertSame(
+            Confidence::assess('García Ana, do', whitespace: ''),
+            Confidence::assess('García   Ana  ,  do', whitespace: ''),
+        );
+    }
+
     public function testEmptyWhitespacePreservesTabsBeforeConfidenceTokenization(): void
     {
         $this->assertSame(

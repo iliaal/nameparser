@@ -422,23 +422,24 @@ class Confidence
     {
         $tokens = [];
         $length = strlen($text);
-        $tokenStart = null;
-        for ($position = 0; $position <= $length; $position++) {
-            if ($position !== $length && $text[$position] !== ' ') {
-                if ($tokenStart === null) {
-                    $tokenStart = $position;
-                }
-
+        $start = 0;
+        while ($start < $length) {
+            if ($text[$start] === ' ') {
+                $start += strspn($text, ' ', $start);
                 continue;
             }
 
-            if ($tokenStart === null) {
-                continue;
+            $end = strpos($text, ' ', $start);
+            if ($end === false) {
+                $tokens[] = substr($text, $start);
+                Text::assertInputTokenCount(count($tokens));
+
+                break;
             }
 
-            $tokens[] = substr($text, $tokenStart, $position - $tokenStart);
+            $tokens[] = substr($text, $start, $end - $start);
             Text::assertInputTokenCount(count($tokens));
-            $tokenStart = null;
+            $start = $end + 1;
         }
 
         return $tokens;
