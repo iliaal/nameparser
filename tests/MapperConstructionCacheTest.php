@@ -198,4 +198,105 @@ class MapperConstructionCacheTest extends TestCase
 
         $this->assertSame($limit, $cached[0]);
     }
+
+    private static function nicknameCache(): mixed
+    {
+        return (new \ReflectionProperty(NicknameMapper::class, 'regexpCache'))->getValue();
+    }
+
+    private static function nicknameRegexp(NicknameMapper $mapper): string
+    {
+        $regexp = (new \ReflectionProperty(NicknameMapper::class, 'regexp'))->getValue($mapper);
+        assert(is_string($regexp));
+
+        return $regexp;
+    }
+
+    private static function resetNicknameCache(): void
+    {
+        (new \ReflectionProperty(NicknameMapper::class, 'regexpCache'))->setValue(null, null);
+    }
+
+    /**
+     * @param  array<string, string>  $delimiters
+     */
+    private static function subclassNicknameMapper(array $delimiters): NicknameMapper
+    {
+        return new class ($delimiters) extends NicknameMapper {
+            /**
+             * @param  array<string, string>  $delimiters
+             */
+            public function __construct(array $delimiters)
+            {
+                parent::__construct($delimiters);
+            }
+
+            #[\Override]
+            protected function buildRegexp(): string
+            {
+                return '/^sub(' . implode('|', array_map(
+                    static fn(string $key): string => preg_quote($key, '/'),
+                    array_keys($this->delimiters),
+                )) . ')/u';
+            }
+        };
+    }
+
+    public function testBuiltInNicknameMapperRetainsTheSanitizedDelimiterTableAndOpener(): void
+    {
+        self::resetNicknameCache();
+        $this->assertNull(self::nicknameCache());
+
+        // The comma entry is dropped by sanitization, so the slot must hold the sanitized table.
+        $mapper = new NicknameMapper(['«' => '»', ',' => ',']);
+
+        $this->assertSame([['«' => '»'], '/^(«)/u'], self::nicknameCache());
+        $this->assertSame('/^(«)/u', self::nicknameRegexp($mapper));
+    }
+
+    public function testSecondBuiltInNicknameMapperWithTheSameDelimitersKeepsTheCache(): void
+    {
+        self::resetNicknameCache();
+        new NicknameMapper(['«' => '»']);
+        $first = self::nicknameCache();
+        $this->assertSame([['«' => '»'], '/^(«)/u'], $first);
+
+        $second = new NicknameMapper(['«' => '»']);
+        $this->assertSame($first, self::nicknameCache());
+        $this->assertSame('/^(«)/u', self::nicknameRegexp($second));
+
+        // Reuse: plant a marker pattern for the same table; a hit keeps it, a rebuild would replace it.
+        (new \ReflectionProperty(NicknameMapper::class, 'regexpCache'))->setValue(null, [['«' => '»'], '/^marker(«)/u']);
+        $third = new NicknameMapper(['«' => '»']);
+        $this->assertSame([['«' => '»'], '/^marker(«)/u'], self::nicknameCache());
+        $this->assertSame('/^marker(«)/u', self::nicknameRegexp($third));
+
+        // A different sanitized table replaces the single slot.
+        new NicknameMapper(['(' => ')', '[' => ']']);
+        $this->assertSame([['(' => ')', '[' => ']'], '/^(\\(|\\[)/u'], self::nicknameCache());
+    }
+
+    public function testNicknameMapperSubclassNeitherReadsNorFillsTheBuiltInCache(): void
+    {
+        self::resetNicknameCache();
+
+        // Does not fill an empty slot.
+        $sub = self::subclassNicknameMapper(['«' => '»']);
+        $this->assertSame('/^sub(«)/u', self::nicknameRegexp($sub));
+        $this->assertNull(self::nicknameCache());
+
+        // Does not read a populated slot holding the same table.
+        new NicknameMapper(['«' => '»']);
+        $this->assertSame([['«' => '»'], '/^(«)/u'], self::nicknameCache());
+        $this->assertSame('/^sub(«)/u', self::nicknameRegexp(self::subclassNicknameMapper(['«' => '»'])));
+        $this->assertSame([['«' => '»'], '/^(«)/u'], self::nicknameCache());
+
+        // Does not overwrite a populated slot with another table.
+        $this->assertSame('/^sub(\\()/u', self::nicknameRegexp(self::subclassNicknameMapper(['(' => ')'])));
+        $this->assertSame([['«' => '»'], '/^(«)/u'], self::nicknameCache());
+
+        // The built-in mapper still hits its own slot afterwards.
+        $this->assertSame('/^(«)/u', self::nicknameRegexp(new NicknameMapper(['«' => '»'])));
+        $this->assertSame([['«' => '»'], '/^(«)/u'], self::nicknameCache());
+    }
 }
