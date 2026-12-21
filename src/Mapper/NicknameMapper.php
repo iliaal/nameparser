@@ -35,6 +35,13 @@ class NicknameMapper extends AbstractMapper
     protected string $regexp;
 
     /**
+     * Last sanitized delimiter table of a built-in mapper and its compiled opener pattern.
+     *
+     * @var array{array<string, string>, string}|null
+     */
+    private static ?array $regexpCache = null;
+
+    /**
      * per-map() memo: last part index whose token ends with the given symmetric
      * closer, or null when none does
      *
@@ -58,7 +65,19 @@ class NicknameMapper extends AbstractMapper
         $this->quoteTrimCharacters = (($this->delimiters['"'] ?? null) === '"' ? '"' : '')
             . (($this->delimiters["'"] ?? null) === "'" ? "'" : '');
 
-        $this->regexp = $this->buildRegexp();
+        // Subclasses can override buildRegexp(), so only the built-in mapper reuses a compiled pattern.
+        if (static::class === self::class
+            && self::$regexpCache !== null
+            && $this->delimiters === self::$regexpCache[0]
+        ) {
+            $this->regexp = self::$regexpCache[1];
+        } else {
+            $this->regexp = $this->buildRegexp();
+
+            if (static::class === self::class) {
+                self::$regexpCache = [$this->delimiters, $this->regexp];
+            }
+        }
     }
 
     /**

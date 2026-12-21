@@ -8,6 +8,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- New `SalutationMapper` instances reuse the multi-word title index built
+  from the same salutation table, and built-in `NicknameMapper` instances
+  reuse the opener pattern compiled from the same sanitized delimiter
+  table. The last salutation table is kept only when it has at most 1024
+  entries; larger tables are rebuilt and release the cached one. When a
+  new `Parser` is created for each name, CPU per name drops by about 15%
+  on the test-suite corpus. A reused `Parser` is unaffected, and a first
+  parse that builds each mapper once gains nothing. Parsed results are
+  unchanged.
 - Built-in first, middle, last, and nickname parts title-case ASCII
   compounds up to 256 bytes without Unicode conversion when their letter
   runs are lowercase, uppercase, or normally title-cased and separated
