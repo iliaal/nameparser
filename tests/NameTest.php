@@ -38,6 +38,27 @@ class NameTest extends TestCase
         $this->assertSame('Mr. James (Jim) Morgan T. Smith I', (string) $name);
     }
 
+    public function testGetAllOrdersOnlyPopulatedBuiltInFields(): void
+    {
+        $name = new Name([
+            new Lastname('0'),
+            new Nickname('Jay'),
+            new Firstname('Jane'),
+            new Salutation('Dr', 'Dr.'),
+        ]);
+
+        $expected = [
+            'salutation' => 'Dr.',
+            'firstname' => 'Jane',
+            'nickname' => 'Jay',
+            'lastname' => '0',
+        ];
+        $this->assertSame($expected, $name->getAll());
+        $expected['nickname'] = '(Jay)';
+        $this->assertSame($expected, $name->getAll(true));
+        $this->assertSame('Dr. Jane (Jay) 0', (string) $name);
+    }
+
     public function testGetAllPreservesGetterOverridesAndFormatting(): void
     {
         $name = new class extends Name {

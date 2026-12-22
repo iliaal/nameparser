@@ -21,6 +21,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Name::getFullName()` joins nonempty given and last names directly. Reading 180 already-parsed contacts took 0.152 ms instead of 0.196 ms per batch on AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28). Output is unchanged.
 - Do not retain oversized rejected nickname delimiters in the sanitizer cache. Sanitized results are unchanged.
 - Reuse each Unicode case conversion while detecting internal case transitions in name parts. Normalized spelling, including mixed-case names, is unchanged.
+- Built-in names with only built-in object parts emit populated compact
+  fields directly, preserving order, nickname formatting, and custom
+  getters. On AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28), compact export of 180
+  already-parsed NPI names took 0.421 ms instead of 0.680 ms per batch, and
+  string display took 0.421 ms instead of 0.798 ms. Parsing plus display
+  showed no reliable improvement.
 - Built-in first, middle, last, and nickname parts skip Unicode title-casing for single-word lowercase, uppercase, or title-case ASCII text up to 256 bytes. On Linux x86-64, `parse()->toArray()` fell from 30.44 to 26.53 µs per name on the NPI fixtures, with identical output.
 - Building a `Parser` no longer re-validates the same nickname-delimiter table in every mapper and segment parser. When a new `Parser` is created for each name, CPU per name drops by about 15-20% on the test-suite corpus. A reused `Parser` is unaffected. Parsed results are unchanged.
 - Reuse the leading salutation mapper and skip scanning non-title starts when a built-in `Parser` is reused with `setSurnameFirst(true)`. On Linux x86-64, `parse()->toArray()` on 167 surname-first names drawn from the NPI fixtures took 28.70 µs instead of 33.43 µs per name with identical output.
