@@ -110,6 +110,13 @@ class Parser
     private ?array $dictionaryWords = null;
 
     /**
+     * The exact built-in English language has immutable dictionaries.
+     *
+     * @var array<array-key, true>|null
+     */
+    private static ?array $englishDictionaryWords = null;
+
+    /**
      * Reuse Unicode case analysis within one parse; release entries afterward.
      *
      * @var array<string, array{letters: string, upper: bool, lower: bool, cased: bool}>
@@ -236,7 +243,7 @@ class Parser
             return null;
         }
 
-        $dictionaryWords = $this->dictionaryWords ??= $this->collectDictionaryWords();
+        $dictionaryWords = $this->dictionaryWords ??= $this->dictionaryWordsForLanguage();
         foreach ($tokens as $token) {
             if (isset($dictionaryWords[Text::key($token)])) {
                 return null;
@@ -256,6 +263,19 @@ class Parser
         }
 
         return $this->makeName($parts)->setSource($name, $tokens);
+    }
+
+    /**
+     * @return array<array-key, true>
+     */
+    private function dictionaryWordsForLanguage(): array
+    {
+        if (count($this->languages) === 1
+            && $this->languages[array_key_first($this->languages)]::class === English::class) {
+            return self::$englishDictionaryWords ??= $this->collectDictionaryWords();
+        }
+
+        return $this->collectDictionaryWords();
     }
 
     /**
