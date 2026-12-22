@@ -42,6 +42,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - With default whitespace, confidence checks skip normalization and UTF-8 validation for printable ASCII names with single interior spaces and no leading or trailing spaces. On AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28), standalone confidence assessment on 64 comma-formatted NPI rows took 0.206 ms instead of 0.258 ms per batch. Notes are unchanged.
 - Non-strict getters on the built-in `Name` class resolve the part type once per call. Exporting 180 already-parsed names with `toArray()` took 0.558 ms instead of 0.833 ms on AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28), with identical fields. Subclass type overrides and strict surname lookup are unchanged.
 - `Name::toArray()` groups fields in one pass when the name and all object parts are built-in classes. On AMD EPYC 9V74 Linux x86-64 (PHP 8.4.28), exporting 180 already-parsed NPI names took 0.205 ms instead of 0.538 ms, with identical fields. Custom names and parts retain their getter path.
+- `Parser::parse()` builds plain names such as `John Q. Smith` or `Smith, John` directly when no word is in a configured dictionary. With `toArray()`, 74 such NPI names
+  took 3.00 µs instead of 18.27 µs each, and all 180 took 14.85 µs instead of 20.46 µs (medians, PHP 8.3.6, Linux x86-64, Intel Xeon 2.30GHz).
+  Parsed fields are unchanged. The other 106 names, with a title, credential, particle, or hyphen for example, took 3% longer.
 
 ### Fixed
 

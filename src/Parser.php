@@ -14,7 +14,9 @@ use Iliaal\NameParser\Mapper\SuffixMapper;
 use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\GivenNamePart;
 use Iliaal\NameParser\Part\Ignored;
+use Iliaal\NameParser\Part\Initial;
 use Iliaal\NameParser\Part\Lastname;
+use Iliaal\NameParser\Part\Middlename;
 use Iliaal\NameParser\Part\Salutation;
 use Iliaal\NameParser\Part\Suffix;
 
@@ -94,6 +96,20 @@ class Parser
     private const int MAX_TOKEN_ANALYSIS_ENTRIES = 1024;
 
     /**
+     * "First Middle Last" or "Last, First Middle". Each word is ASCII letters
+     * and inner apostrophes ending in lowercase, so it is neither an initial
+     * nor an all-caps credential. A middle name may be a single capital.
+     */
+    private const string PLAIN_NAME_PATTERN = '/\A(?<word>[A-Za-z](?:[A-Z\']*+[a-z]++)++)(?:, ?(?&word))?+(?: (?:(?&word)|[A-Z]\.?+))*+\z/';
+
+    /**
+     * Words of the salutation, suffix, prefix, and connector dictionary keys.
+     *
+     * @var array<array-key, true>|null
+     */
+    private ?array $dictionaryWords = null;
+
+    /**
      * Reuse Unicode case analysis within one parse; release entries afterward.
      *
      * @var array<string, array{letters: string, upper: bool, lower: bool, cased: bool}>
@@ -158,6 +174,11 @@ class Parser
         $name = $this->normalize($name);
         $this->assertInputTokenBudget($name);
 
+        $plain = $this->parsePlainName($name);
+        if ($plain !== null) {
+            return $plain;
+        }
+
         $segments = $this->splitStructuralCommas($name);
 
         if (count($segments) > 1) {
@@ -185,6 +206,80 @@ class Parser
         }
 
         return $this->parseParts($tokens)->setSource($name, $tokens);
+    }
+
+    /**
+     * Build a plain name without running the mappers: with no dictionary word
+     * in it, the default pipelines assign its fields by position. Returns null
+     * when the input may need the mappers.
+     */
+    private function parsePlainName(string $name): ?Name
+    {
+        // Subclass hooks, custom mappers, and custom delimiters keep the mapper path.
+        if ($this::class !== self::class
+            || $this->customMappers
+            || $this->nicknameDelimiters !== []
+            || preg_match(self::PLAIN_NAME_PATTERN, $name) !== 1) {
+            return null;
+        }
+
+        $hasComma = str_contains($name, ',');
+        if ($this->surnameFirst && ! $hasComma) {
+            return null;
+        }
+
+        $tokens = explode(' ', $hasComma ? str_replace([', ', ','], ' ', $name) : $name);
+        $last = count($tokens) - 1;
+
+        // LastnameMapper also takes the word before a two-letter surname ("Kim Jong Un").
+        if (! $hasComma && ($last < 1 || strlen($tokens[$last]) < 3)) {
+            return null;
+        }
+
+        $dictionaryWords = $this->dictionaryWords ??= $this->collectDictionaryWords();
+        foreach ($tokens as $token) {
+            if (isset($dictionaryWords[Text::key($token)])) {
+                return null;
+            }
+        }
+
+        $surnameIndex = $hasComma ? 0 : $last;
+        $firstnameIndex = $hasComma ? 1 : 0;
+        $parts = [];
+        foreach ($tokens as $i => $token) {
+            $parts[] = match (true) {
+                $i === $surnameIndex => new Lastname($token),
+                $i === $firstnameIndex => new Firstname($token),
+                strlen($token) === 1 || $token[1] === '.' => new Initial($token),
+                default => new Middlename($token),
+            };
+        }
+
+        return $this->makeName($parts)->setSource($name, $tokens);
+    }
+
+    /**
+     * @return array<array-key, true>
+     */
+    private function collectDictionaryWords(): array
+    {
+        $words = [];
+        $dictionaries = [
+            $this->getSalutations(),
+            $this->getSuffixes(),
+            $this->getLastnamePrefixes(),
+            $this->getConnectors(),
+        ];
+
+        foreach ($dictionaries as $dictionary) {
+            foreach (array_keys($dictionary) as $key) {
+                foreach (explode(' ', (string) $key) as $word) {
+                    $words[$word] = true;
+                }
+            }
+        }
+
+        return $words;
     }
 
     /**
@@ -725,6 +820,7 @@ class Parser
         $this->suffixes = null;
         $this->salutations = null;
         $this->connectors = null;
+        $this->dictionaryWords = null;
         $this->leadingSalutationMapper = null;
 
         if (! $this->customMappers) {

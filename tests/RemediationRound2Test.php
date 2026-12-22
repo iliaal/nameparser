@@ -309,7 +309,7 @@ class RemediationRound2Test extends TestCase
         $this->assertContains(FirstnameMapper::class, $defaultClasses);
         $this->assertEquals(SegmentParserFactory::newFirstnameMapper(), self::findFirstnameMapper($defaultMappers));
 
-        $parser->parse('Smith, John');
+        $parser->parse('Smith, John MD');
         $secondSegment = (new ReflectionProperty(Parser::class, 'secondSegmentParser'))->getValue($parser);
         $this->assertInstanceOf(Parser::class, $secondSegment);
         $secondMappers = $secondSegment->getMappers();
