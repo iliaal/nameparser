@@ -95,6 +95,12 @@ class SalutationMapper extends AbstractMapper
         $this->connectors = $connectors === [] ? self::DEFAULT_CONNECTORS : $connectors;
         $this->spanDelimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
 
+        if (self::$multiWordCache !== null && $salutations === self::$multiWordCache[0]) {
+            [, $this->multiWord, $this->multiWordStarts, $this->multiWordByFirst] = self::$multiWordCache;
+
+            return;
+        }
+
         foreach ($salutations as $key => $salutation) {
             if (str_contains((string) $key, ' ')) {
                 $keys = explode(' ', (string) $key);
@@ -111,7 +117,28 @@ class SalutationMapper extends AbstractMapper
         foreach ($this->multiWord as $pattern) {
             $this->multiWordByFirst[$pattern[0][0]][] = $pattern;
         }
+
+        if (count($salutations) <= self::MAX_CACHED_SALUTATIONS) {
+            // Snapshot by value so a reference inside the caller's table cannot change a cached entry.
+            $snapshot = [];
+            foreach ($salutations as $key => $salutation) {
+                $snapshot[$key] = $salutation;
+            }
+
+            self::$multiWordCache = [$snapshot, $this->multiWord, $this->multiWordStarts, $this->multiWordByFirst];
+        } else {
+            self::$multiWordCache = null;
+        }
     }
+
+    /**
+     * Last salutation table and the multi-word index built from it.
+     *
+     * @var array{array<int|string, string>, list<array{array<int, string>, string}>, array<string, true>, array<string, list<array{array<int, string>, string}>>}|null
+     */
+    private static ?array $multiWordCache = null;
+
+    private const int MAX_CACHED_SALUTATIONS = 1024;
 
     public function requiresRemainder(): bool
     {
