@@ -369,20 +369,30 @@ class Name
     public function getAll(bool $format = false): array
     {
         if (static::class === self::class && ($groups = $this->groupBuiltInParts(false)) !== null) {
-            $nickname = $groups['nickname'] ?? '';
+            $all = [];
+            if (isset($groups['salutation'])) {
+                $all['salutation'] = $groups['salutation'];
+            }
+            if (isset($groups['firstname'])) {
+                $all['firstname'] = $groups['firstname'];
+            }
+            if (isset($groups['nickname'])) {
+                $all['nickname'] = $format ? '(' . $groups['nickname'] . ')' : $groups['nickname'];
+            }
+            if (isset($groups['middlename'])) {
+                $all['middlename'] = $groups['middlename'];
+            }
+            if (isset($groups['initials'])) {
+                $all['initials'] = $groups['initials'];
+            }
+            if (isset($groups['lastname'])) {
+                $all['lastname'] = $groups['lastname'];
+            }
+            if (isset($groups['suffix'])) {
+                $all['suffix'] = $groups['suffix'];
+            }
 
-            return array_filter(
-                [
-                    'salutation' => $groups['salutation'] ?? '',
-                    'firstname' => $groups['firstname'] ?? '',
-                    'nickname' => $format && $nickname !== '' ? '(' . $nickname . ')' : $nickname,
-                    'middlename' => $groups['middlename'] ?? '',
-                    'initials' => $groups['initials'] ?? '',
-                    'lastname' => $groups['lastname'] ?? '',
-                    'suffix' => $groups['suffix'] ?? '',
-                ],
-                static fn(string $value): bool => $value !== '',
-            );
+            return $all;
         }
 
         return array_filter(
