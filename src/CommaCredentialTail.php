@@ -222,7 +222,7 @@ final class CommaCredentialTail
 
             if ($isUnknownCandidate($part)) {
                 // Dictionary-only tails use ordinary comma parsing for canonical rendering.
-                if (! array_key_exists(Text::key($part), $this->suffixes)) {
+                if (SuffixMapper::renderCredential($part, $this->suffixes) === null) {
                     $hasUnknown = true;
                 }
 
@@ -260,10 +260,7 @@ final class CommaCredentialTail
                 continue;
             }
 
-            $key = Text::key($part);
-            $parts[] = array_key_exists($key, $this->suffixes)
-                ? new Suffix($part, $this->suffixes[$key])
-                : new Suffix($part);
+            $parts[] = new Suffix($part, SuffixMapper::renderCredential($part, $this->suffixes));
         }
 
         return $parts;
@@ -297,6 +294,10 @@ final class CommaCredentialTail
             return TokenCredentialClass::DictionaryCredential;
         }
 
+        if (str_contains($token, '/') && SuffixMapper::renderCredential($token, $this->suffixes) !== null) {
+            return TokenCredentialClass::DictionaryCredential;
+        }
+
         if (! $uniformInput && ($this->isUnknownCandidate)($token)) {
             return TokenCredentialClass::UnknownCandidate;
         }
@@ -307,7 +308,7 @@ final class CommaCredentialTail
     private function newCredentialSuffix(string $token, TokenCredentialClass $class): Suffix
     {
         return $class === TokenCredentialClass::DictionaryCredential
-            ? new Suffix($token, $this->suffixes[Text::key($token)])
+            ? new Suffix($token, SuffixMapper::renderCredential($token, $this->suffixes))
             : new Suffix($token);
     }
 
