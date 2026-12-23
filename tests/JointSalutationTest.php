@@ -116,6 +116,20 @@ class JointSalutationTest extends TestCase
         ];
     }
 
+    /**
+     * Before a comma every word is part of the surname, so a conjunction
+     * there must not drop the words in front of it.
+     */
+    public function testConjunctionInCommaSurnameKeepsEveryWord(): void
+    {
+        $name = (new Parser())->parse('Ortega and Gasset, Jose, MD');
+
+        $this->assertSame('Ortega Gasset', $name->getLastname());
+        $this->assertSame('Jose', $name->getFirstname());
+        $this->assertSame('MD', $name->getSuffix());
+        $this->assertSame('Smith Jones', (new Parser())->parse('Smith & Jones, Bob')->getLastname());
+    }
+
     public function testSalutationGroupsKeepCustomNormalizationOrderAndSpacing(): void
     {
         /** @var \ArrayObject<int, string> $trace */

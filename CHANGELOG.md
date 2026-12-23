@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A comma form whose surname contains a conjunction keeps every surname word: `Ortega and Gasset, Jose` gives last name `Ortega Gasset` instead of `Gasset`, and `Smith & Jones, Bob` gives `Smith Jones` instead of `Jones`. The conjunction itself, and a title right after it, stay out of every getter, so `Mr. Smith and Mrs. Jones, Bob` now gives last name `Smith Jones`.
+
 ### Changed
 
 - Parsers using a single exact built-in English or German language reuse its

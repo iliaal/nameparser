@@ -74,6 +74,11 @@ class LastnameMapper extends AbstractMapper
                 continue;
             }
 
+            // The comma already marks every remaining word as surname.
+            if ($this->surnameOnly && $part instanceof Ignored) {
+                continue;
+            }
+
             if ($part instanceof AbstractPart) {
                 break;
             }
