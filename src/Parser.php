@@ -3,6 +3,7 @@
 namespace Iliaal\NameParser;
 
 use Iliaal\NameParser\Language\English;
+use Iliaal\NameParser\Language\German;
 use Iliaal\NameParser\Mapper\AbstractMapper;
 use Iliaal\NameParser\Mapper\FirstnameMapper;
 use Iliaal\NameParser\Mapper\InitialMapper;
@@ -1212,6 +1213,15 @@ class Parser
      */
     private function mergeFromLanguages(string $method): array
     {
+        // Built-in dictionaries are immutable constants. Avoid copying a
+        // whole table into every parser and retained Name when no merge is needed.
+        if (count($this->languages) === 1) {
+            $language = $this->languages[array_key_first($this->languages)];
+            if ($language::class === English::class || $language::class === German::class) {
+                return $language->$method();
+            }
+        }
+
         $merged = [];
 
         foreach ($this->languages as $language) {

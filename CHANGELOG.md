@@ -8,6 +8,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Parsers using a single exact built-in English or German language reuse its
+  immutable suffix, salutation and surname-prefix dictionaries instead of
+  copying them. Retaining 4,096 Name objects parsed from 180 NPI contact
+  fixtures with a fresh English parser per name used 6,114,856 instead of
+  45,371,768 bytes of incremental peak PHP heap (87% less; AMD EPYC 9V74
+  Linux x86-64, PHP 8.4.28), with identical fields, display and confidence
+  notes. Custom and mixed language dictionaries retain their merge path;
+  reused-parser control differed by less than 1%. No timing improvement is claimed.
 - Built-in parsers using a single exact English language reuse the immutable
   dictionary-word index when the plain-name fast path needs it. Parsing and
   exporting 67 plain-form NPI contacts 90 times with a new parser per name
