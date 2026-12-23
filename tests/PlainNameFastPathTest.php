@@ -148,6 +148,40 @@ class PlainNameFastPathTest extends TestCase
         $this->assertSame('Smith', (new Parser([new German(), new English()]))->parse('Mister John Smith')->getLastname());
     }
 
+    public function testEnglishDictionaryCacheDoesNotHideCustomTitles(): void
+    {
+        $this->assertSame('', (new Parser())->parse('Coach John Smith')->getSalutation());
+
+        $coach = new class extends English {
+            /**
+             * @return array<string, string>
+             */
+            public function getSalutations(): array
+            {
+                return ['coach' => 'Coach'] + parent::getSalutations();
+            }
+
+            /**
+             * @return array<string, string>
+             */
+            public function getSuffixes(): array
+            {
+                return ['fellow' => 'Fellow'] + parent::getSuffixes();
+            }
+        };
+
+        foreach ([[$coach], [new English(), $coach]] as $languages) {
+            $parser = new Parser($languages);
+            $this->assertSame('Coach', $parser->parse('Coach John Smith')->getSalutation());
+            $this->assertSame('Smith', $parser->parse('John Smith')->getLastname());
+            $this->assertSame('Fellow', $parser->parse('John Smith Fellow')->getSuffix());
+        }
+
+        // A single exact English language can also have a nonzero array key.
+        $this->assertSame('', (new Parser([7 => new English()]))->parse('Coach John Smith')->getSalutation());
+        $this->assertSame('Her Honour', (new Parser())->parse('Her Honour Jane Smith')->getSalutation());
+    }
+
     public function testConfigSetterRefreshesDictionaryWords(): void
     {
         $language = new class implements LanguageInterface {

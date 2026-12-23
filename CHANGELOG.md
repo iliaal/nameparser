@@ -8,6 +8,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Built-in parsers using a single exact English language reuse the immutable
+  dictionary-word index when the plain-name fast path needs it. Parsing and
+  exporting 67 plain-form NPI contacts 90 times with a new parser per name
+  took 199.39 ms instead of 384.93 ms (AMD EPYC 9V74 Linux x86-64, PHP
+  8.4.28), with identical output. Custom languages and mixed dictionaries
+  keep their own indexes. The mixed corpus and reused-parser controls
+  showed no reliable improvement.
 - New `SalutationMapper` instances reuse the multi-word title index built
   from the same salutation table, and built-in `NicknameMapper` instances
   reuse the opener pattern compiled from the same sanitized delimiter table.
