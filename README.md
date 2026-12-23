@@ -49,6 +49,10 @@ cases.
 - Nursing and allied-health credentials (RN, NP, PharmD, APRN, PA-C, OTR/L, and
   30+ more), mined by frequency from the NPI registry, no longer leak into the
   first name.
+- Dictionary credentials of two or more characters joined by slashes
+  (`"Jane Doe, MD/PhD"`) are read like a single credential, under the same casing
+  rule. Combinations of only `Do`, `Vi`, `Ma`, `Ba`, and `Lac` (`DO/MA`) are
+  not read this way, since they may be surnames.
 - An opening `(` or quote with no matching close no longer swallows the surname
   (`"John (Bob Smith"` keeps `Smith`).
 - Uniform-uppercase input can't mark a token as initials, so a two-letter given

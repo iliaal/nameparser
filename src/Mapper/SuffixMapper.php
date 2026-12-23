@@ -123,7 +123,7 @@ class SuffixMapper extends AbstractMapper
         if ($this->isMatchingSinglePart($parts)) {
             $first = $parts[0];
             if (is_string($first)) {
-                $parts[0] = new Suffix($first, $this->suffixes[$this->getKey($first)]);
+                $parts[0] = new Suffix($first, self::renderCredential($first, $this->suffixes));
             }
 
             return $parts;
@@ -315,7 +315,7 @@ class SuffixMapper extends AbstractMapper
             }
 
             $rewritten[] = isset($suffixIndexSet[$index])
-                ? new Suffix($part, $this->suffixes[$this->getKey($part)])
+                ? new Suffix($part, self::renderCredential($part, $this->suffixes))
                 : new Suffix($part);
         }
 
@@ -345,7 +345,7 @@ class SuffixMapper extends AbstractMapper
         }
 
         if (! array_key_exists($this->getKey($part), $this->suffixes)) {
-            return false;
+            return str_contains($part, '/') && self::renderCredential($part, $this->suffixes) !== null;
         }
 
         if ($this->isAmbiguous($part)) {
@@ -354,6 +354,42 @@ class SuffixMapper extends AbstractMapper
         }
 
         return true;
+    }
+
+    /**
+     * The dictionary form of a credential, or of dictionary credentials joined
+     * by slashes ("MD/PhD"); null for any other token. A joined token needs an
+     * all-caps or exact form of each ambiguous credential, no single-character
+     * key, and at least one credential outside NAME_LEANING_KEYS: "DO/MA" may
+     * be two surnames.
+     *
+     * @internal Shared with CommaCredentialTail.
+     *
+     * @param  array<int|string, string>  $suffixes
+     */
+    public static function renderCredential(string $token, array $suffixes): ?string
+    {
+        $key = Text::key($token);
+        if (array_key_exists($key, $suffixes)) {
+            return $suffixes[$key];
+        }
+
+        $rendered = [];
+        $nameLeaning = true;
+
+        foreach (explode('/', $token) as $credential) {
+            $key = Text::key($credential);
+            if (mb_strlen($key, 'UTF-8') < 2
+                || ! array_key_exists($key, $suffixes)
+                || (isset(self::AMBIGUOUS_KEYS[$key]) && ! Text::matchesCredentialCase($credential, $suffixes[$key]))) {
+                return null;
+            }
+
+            $rendered[] = $suffixes[$key];
+            $nameLeaning = $nameLeaning && isset(self::NAME_LEANING_KEYS[$key]);
+        }
+
+        return $nameLeaning ? null : implode('/', $rendered);
     }
 
     protected function isAmbiguous(string $part): bool
