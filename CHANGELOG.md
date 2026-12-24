@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Slash-joined credentials now accept dictionary keys that contain a slash,
+  such as `OTR/L/PhD` and `MD/OTR/L`, while preserving the credential casing
+  and single-character guards for each dictionary key.
+
 ## [1.7.4] - 2026-12-23
 
 ### Changed
