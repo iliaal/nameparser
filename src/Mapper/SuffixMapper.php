@@ -361,7 +361,8 @@ class SuffixMapper extends AbstractMapper
      * by slashes ("MD/PhD"); null for any other token. A joined token needs an
      * all-caps or exact form of each ambiguous credential, no single-character
      * key, and at least one credential outside NAME_LEANING_KEYS: "DO/MA" may
-     * be two surnames.
+     * be two surnames. A slash within a dictionary key (e.g. OTR/L) can also
+     * be part of a joined credential.
      *
      * @internal Shared with CommaCredentialTail.
      *
@@ -376,20 +377,110 @@ class SuffixMapper extends AbstractMapper
 
         $rendered = [];
         $nameLeaning = true;
+        $credentials = explode('/', $token);
 
-        foreach (explode('/', $token) as $credential) {
+        foreach ($credentials as $credential) {
             $key = Text::key($credential);
-            if (mb_strlen($key, 'UTF-8') < 2
-                || ! array_key_exists($key, $suffixes)
-                || (isset(self::AMBIGUOUS_KEYS[$key]) && ! Text::matchesCredentialCase($credential, $suffixes[$key]))) {
-                return null;
+            $value = self::joinedCredentialValue($credential, $key, $suffixes);
+            if ($value === null) {
+                return self::renderSlashKeyJoin($credentials, $suffixes);
             }
 
-            $rendered[] = $suffixes[$key];
+            $rendered[] = $value;
             $nameLeaning = $nameLeaning && isset(self::NAME_LEANING_KEYS[$key]);
         }
 
         return $nameLeaning ? null : implode('/', $rendered);
+    }
+
+    /**
+     * @param  array<int|string, string>  $suffixes
+     */
+    private static function joinedCredentialValue(string $credential, string $key, array $suffixes): ?string
+    {
+        if (mb_strlen($key, 'UTF-8') < 2
+            || ! array_key_exists($key, $suffixes)
+            || (isset(self::AMBIGUOUS_KEYS[$key]) && ! Text::matchesCredentialCase($credential, $suffixes[$key]))) {
+            return null;
+        }
+
+        return $suffixes[$key];
+    }
+
+    /**
+     * The normal split failed. Try complete joins that contain a dictionary
+     * key with an internal slash, rather than treating its fragments as
+     * separate credentials. Work backwards so overlapping custom keys do
+     * not require exponential backtracking; prefer an ordinary component
+     * when it can finish the join, otherwise the longest usable slash key.
+     *
+     * @param  list<string>  $credentials
+     * @param  array<int|string, string>  $suffixes
+     */
+    private static function renderSlashKeyJoin(array $credentials, array $suffixes): ?string
+    {
+        $count = count($credentials);
+        if ($count < 3) {
+            return null;
+        }
+
+        /** @var array<string, array<int, int>> $spans */
+        $spans = [];
+        foreach ($suffixes as $key => $rendered) {
+            if (! is_string($key) || ! str_contains($key, '/')) {
+                continue;
+            }
+
+            $first = Text::key(explode('/', $key, 2)[0]);
+            $length = substr_count($key, '/') + 1;
+            $spans[$first][$length] = $length;
+        }
+        if ($spans === []) {
+            return null;
+        }
+        foreach ($spans as &$lengths) {
+            rsort($lengths);
+        }
+        unset($lengths);
+
+        // A route stores one dictionary key whose remaining suffix can be
+        // rendered. The terminal sentinel is present but never rendered.
+        $routes = [$count => ''];
+        for ($i = $count - 1; $i >= 0; --$i) {
+            $credential = $credentials[$i];
+            $key = Text::key($credential);
+            if (isset($routes[$i + 1]) && self::joinedCredentialValue($credential, $key, $suffixes) !== null) {
+                $routes[$i] = $key;
+
+                continue;
+            }
+
+            foreach ($spans[$key] ?? [] as $length) {
+                if (! isset($routes[$i + $length])) {
+                    continue;
+                }
+                $compound = implode('/', array_slice($credentials, $i, $length));
+                $compoundKey = Text::key($compound);
+                if (self::joinedCredentialValue($compound, $compoundKey, $suffixes) !== null) {
+                    $routes[$i] = $compoundKey;
+
+                    break;
+                }
+            }
+        }
+
+        if (! isset($routes[0])) {
+            return null;
+        }
+
+        $rendered = [];
+        for ($i = 0; $i < $count;) {
+            $key = $routes[$i];
+            $rendered[] = $suffixes[$key];
+            $i += substr_count($key, '/') + 1;
+        }
+
+        return implode('/', $rendered);
     }
 
     protected function isAmbiguous(string $part): bool
