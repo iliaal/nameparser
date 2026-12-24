@@ -6,9 +6,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
-
-- A comma form whose surname contains a conjunction keeps every surname word: `Ortega and Gasset, Jose` gives last name `Ortega Gasset` instead of `Gasset`, and `Smith & Jones, Bob` gives `Smith Jones` instead of `Jones`. The conjunction itself, and a title right after it, stay out of every getter, so `Mr. Smith and Mrs. Jones, Bob` now gives last name `Smith Jones`.
+## [1.7.4] - 2026-12-23
 
 ### Changed
 
@@ -73,6 +71,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A comma form whose surname contains a conjunction keeps every surname word: `Ortega and Gasset, Jose` gives last name `Ortega Gasset` instead of `Gasset`, and `Smith & Jones, Bob` gives `Smith Jones` instead of `Jones`. The conjunction itself, and a title right after it, stay out of every getter, so `Mr. Smith and Mrs. Jones, Bob` now gives last name `Smith Jones`.
 - Keep dictionary credentials inside closed multi-token nicknames when a suffix scan crosses the nickname. For example, `John (Jay MD Bob) Smith Jr.` keeps `Jay Md Bob` as the nickname and `Jr` as the only suffix.
 - Keep placeholder words and punctuation inside closed nicknames during credential cleanup. For example, `Smith, John (Jay unknown), MD` keeps `Jay Unknown` as the nickname and `MD` as the suffix.
 - Dictionary credentials joined by slashes are read like a single credential. `Jane Doe, MD/PhD` keeps `Jane` and `Doe` with suffix `MD/PhD`;
@@ -355,7 +354,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `setWhitespace()` now trims the configured characters from the edges of the input.
 - `setMaxSalutationIndex()` larger than the token count no longer emits undefined-array-key warnings.
 
-[Unreleased]: https://github.com/iliaal/nameparser/compare/1.7.3...HEAD
+[Unreleased]: https://github.com/iliaal/nameparser/compare/1.7.4...HEAD
+[1.7.4]: https://github.com/iliaal/nameparser/compare/1.7.3...1.7.4
 [1.7.3]: https://github.com/iliaal/nameparser/compare/1.7.2...1.7.3
 [1.7.2]: https://github.com/iliaal/nameparser/compare/1.7.1...1.7.2
 [1.7.1]: https://github.com/iliaal/nameparser/compare/1.7.0...1.7.1
