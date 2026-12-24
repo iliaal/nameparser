@@ -11,6 +11,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Slash-joined credentials now accept dictionary keys that contain a slash,
   such as `OTR/L/PhD` and `MD/OTR/L`, while preserving the credential casing
   and single-character guards for each dictionary key.
+- Credentials joined by a hyphen or en dash, such as `MD-PhD` and `PA-C-MBA`,
+  are read as a suffix instead of replacing the name: `Jane Doe, MD-PhD` gave
+  first name `MD-PhD` and last name `Jane Doe`.
 
 ## [1.7.4] - 2026-12-23
 

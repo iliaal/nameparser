@@ -49,11 +49,14 @@ cases.
 - Nursing and allied-health credentials (RN, NP, PharmD, APRN, PA-C, OTR/L, and
   30+ more), mined by frequency from the NPI registry, no longer leak into the
   first name.
-- Dictionary credentials of two or more characters joined by slashes
-  (`"Jane Doe, MD/PhD"`) are read like a single credential, under the same casing
-  rule. A key containing a slash can itself be joined, as in `OTR/L/PhD`.
-  Combinations of only `Do`, `Vi`, `Ma`, `Ba`, and `Lac` (`DO/MA`) are
-  not read this way, since they may be surnames.
+- Dictionary credentials of two or more characters joined by slashes, hyphens,
+  or en dashes (`"Jane Doe, MD/PhD"`, `"Jane Doe MD-PhD"`) are read like a single
+  credential, under the same casing rule. A key containing a slash or hyphen can
+  itself be joined, as in `OTR/L/PhD` or `PA-C-MBA`. Slash combinations of only
+  `Do`, `Vi`, `Ma`, `Ba`, and `Lac` (`DO/MA`) are not read this way, since they
+  may be surnames. Names are hyphenated too, so a join with a hyphen or en dash
+  also needs one credential that is neither `Junior`, `Senior`, nor a key of
+  `SuffixMapper::AMBIGUOUS_KEYS`: `"Jane PA-DO"` keeps `Pa-Do` as the surname.
 - An opening `(` or quote with no matching close no longer swallows the surname
   (`"John (Bob Smith"` keeps `Smith`).
 - Uniform-uppercase input can't mark a token as initials, so a two-letter given
