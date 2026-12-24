@@ -6,6 +6,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Parsers configured with exactly one built-in English and one built-in German
+  language reuse immutable merged suffix, salutation and surname-prefix
+  dictionaries, with separate caches for each precedence order. Retaining
+  4,096 Name objects from 188 mixed contact fixtures using a fresh parser per
+  name lowered incremental peak PHP heap from 45,409,136 to 6,150,456 bytes
+  (86% less; AMD EPYC 9V74 Linux x86-64, PHP 8.4.28), with identical
+  fields, display and confidence notes in both language orders. Reusing a
+  parser showed identical peak heap; custom or other language combinations
+  retain their existing merge path. No timing improvement is claimed.
+
 ### Fixed
 
 - Slash-joined credentials now accept dictionary keys that contain a slash,

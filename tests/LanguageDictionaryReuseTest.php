@@ -63,6 +63,78 @@ class LanguageDictionaryReuseTest extends TestCase
         $this->assertSame('Fr.', (new Parser([new English(), new German()]))->getSalutations()['fr']);
     }
 
+    public function testBuiltinPairsKeepSeparateImmutableMerges(): void
+    {
+        $english = new English();
+        $german = new German();
+
+        foreach ([[$english, $german], [$german, $english]] as [$first, $second]) {
+            // Nonconsecutive constructor keys must not change the language order.
+            $parser = new Parser([3 => $first, 8 => $second]);
+            $other = new Parser([$first, $second]);
+
+            $this->assertSame($first->getSuffixes() + $second->getSuffixes(), $parser->getSuffixes());
+            $this->assertSame($first->getSalutations() + $second->getSalutations(), $parser->getSalutations());
+            $this->assertSame($first->getLastnamePrefixes() + $second->getLastnamePrefixes(), $parser->getLastnamePrefixes());
+
+            $changedSuffixes = $parser->getSuffixes();
+            $changedSalutations = $parser->getSalutations();
+            $changedPrefixes = $parser->getLastnamePrefixes();
+            $changedSuffixes['custom'] = 'Custom';
+            $changedSalutations['fr'] = 'Custom';
+            $changedPrefixes['custom'] = 'Custom';
+            $this->assertSame('Custom', $changedSuffixes['custom']);
+            $this->assertSame('Custom', $changedSalutations['fr']);
+            $this->assertSame('Custom', $changedPrefixes['custom']);
+            $this->assertArrayNotHasKey('custom', $other->getSuffixes());
+            $this->assertSame($first->getSalutations()['fr'], $other->getSalutations()['fr']);
+            $this->assertArrayNotHasKey('custom', $other->getLastnamePrefixes());
+            $this->assertSame($first->getSalutations()['fr'], $parser->getSalutations()['fr']);
+        }
+
+        $custom = new class extends German {
+            public string $title = 'Custom';
+
+            /**
+             * @return array<string, string>
+             */
+            #[\Override]
+            public function getSalutations(): array
+            {
+                return ['fr' => $this->title, 'custom' => $this->title] + parent::getSalutations();
+            }
+        };
+
+        $this->assertSame('Custom', (new Parser([$custom, $english]))->getSalutations()['fr']);
+        $differentGerman = clone $custom;
+        $differentGerman->title = 'Different German';
+        $this->assertSame('Different German', (new Parser([$differentGerman, $english]))->getSalutations()['fr']);
+        $this->assertArrayHasKey('custom', (new Parser([$english, $custom]))->getSalutations());
+        $this->assertArrayHasKey('custom', (new Parser([$english, $german, $custom]))->getSalutations());
+        $this->assertArrayNotHasKey('custom', (new Parser([$german, $english]))->getSalutations());
+
+        $customEnglish = new class extends English {
+            public string $title = 'Custom English';
+
+            /**
+             * @return array<string, string>
+             */
+            #[\Override]
+            public function getSalutations(): array
+            {
+                return ['fr' => $this->title, 'custom-english' => $this->title] + parent::getSalutations();
+            }
+        };
+
+        $this->assertSame('Custom English', (new Parser([$customEnglish, $german]))->getSalutations()['fr']);
+        $differentEnglish = clone $customEnglish;
+        $differentEnglish->title = 'Different English';
+        $this->assertSame('Different English', (new Parser([$differentEnglish, $german]))->getSalutations()['fr']);
+        $this->assertArrayHasKey('custom-english', (new Parser([$german, $customEnglish]))->getSalutations());
+        $this->assertSame($english->getSalutations(), (new Parser([$english, $english]))->getSalutations());
+        $this->assertSame($german->getSalutations(), (new Parser([$german, $german]))->getSalutations());
+    }
+
     public function testCustomDictionaryUnionRetainsNumericAppendSemantics(): void
     {
         $custom = new class implements LanguageInterface {
@@ -90,33 +162,36 @@ class LanguageDictionaryReuseTest extends TestCase
     }
 
     /**
-     * @return array<string, array{English|German, list<string>}>
+     * @return array<string, array{list<English|German>, list<string>}>
      */
     public static function retainedNamesProvider(): array
     {
         return [
-            'English' => [new English(), ['Jane Ellen Smith', 'Dr. Joan Walker MD', 'Hahn, Victoria', 'Lord Ashcroft']],
-            'German' => [new German(), ['Herr Hans Müller', 'Frau Maria Schmidt', 'Schulz, Anna', 'Johann Wolfgang von Goethe']],
+            'English' => [[new English()], ['Jane Ellen Smith', 'Dr. Joan Walker MD', 'Hahn, Victoria', 'Lord Ashcroft']],
+            'German' => [[new German()], ['Herr Hans Müller', 'Frau Maria Schmidt', 'Schulz, Anna', 'Johann Wolfgang von Goethe']],
+            'English then German' => [[new English(), new German()], ['Jane Ellen Smith', 'Herr Hans Müller', 'Dr. Joan Walker MD', 'Fr. Charlotte Stein']],
+            'German then English' => [[new German(), new English()], ['Jane Ellen Smith', 'Herr Hans Müller', 'Dr. Joan Walker MD', 'Fr. Charlotte Stein']],
         ];
     }
 
     /**
+     * @param list<English|German> $languages
      * @param list<string> $contacts
      */
     #[DataProvider('retainedNamesProvider')]
-    public function testRetainedNamesDoNotNeedCopiesOfBuiltInDictionaries(English|German $language, array $contacts): void
+    public function testRetainedNamesDoNotNeedCopiesOfBuiltInDictionaries(array $languages, array $contacts): void
     {
-        $reused = new Parser([$language]);
+        $reused = new Parser($languages);
         foreach ($contacts as $contact) {
             $reused->parse($contact);
-            (new Parser([$language]))->parse($contact);
+            (new Parser($languages))->parse($contact);
         }
 
-        $measure = static function (bool $fresh) use ($contacts, $reused, $language): int {
+        $measure = static function (bool $fresh) use ($contacts, $reused, $languages): int {
             $names = [];
             $start = memory_get_usage();
             for ($i = 0; $i < 256; $i++) {
-                $parser = $fresh ? new Parser([$language]) : $reused;
+                $parser = $fresh ? new Parser($languages) : $reused;
                 $names[] = $parser->parse($contacts[$i % count($contacts)]);
             }
             // Measure while all Name objects are alive, but not the final parser.

@@ -74,6 +74,14 @@ class Parser
      */
     private ?array $connectors = null;
 
+    /**
+     * The two orders of an exact English/German pair have immutable merged
+     * dictionaries. Keep separate entries because the first language wins.
+     *
+     * @var array<string, array<string, array<int|string, string>>>
+     */
+    private static array $builtinPairDictionaries = [];
+
     private ?string $normalizePattern = null;
 
     private ?string $normalizePatternKey = null;
@@ -1219,6 +1227,15 @@ class Parser
             $language = $this->languages[array_key_first($this->languages)];
             if ($language::class === English::class || $language::class === German::class) {
                 return $language->$method();
+            }
+        }
+
+        if (count($this->languages) === 2) {
+            [$first, $second] = array_values($this->languages);
+            if (($first::class === English::class && $second::class === German::class)
+                || ($first::class === German::class && $second::class === English::class)) {
+                return self::$builtinPairDictionaries[$first::class][$method] ??=
+                    $first->$method() + $second->$method();
             }
         }
 
