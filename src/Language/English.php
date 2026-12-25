@@ -153,7 +153,7 @@ class English implements LanguageInterface
         'nic' => 'Nic',
         'ó' => 'Ó',
         "o\u{0301}" => 'Ó',
-        'st' => 'st.',
+        'st' => 'St.',
         'ten' => 'ten',
         'ter' => 'ter',
         'ua' => 'Ua',
