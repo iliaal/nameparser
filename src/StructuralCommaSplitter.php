@@ -78,18 +78,14 @@ final class StructuralCommaSplitter
             return $name;
         }
 
-        [$pairs, $symmetric] = self::splitDelimiters(
-            Text::sanitizeNicknameDelimiters($nicknameDelimiters),
-        );
-
-        if ($pairs === [] && $symmetric === []) {
+        $delimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
+        // No opener means no span can shield a comma, even in Unicode names.
+        // Avoid constructing the pair and symmetric-quote tables on this path.
+        if ($delimiters === [] || strpbrk($name, implode('', array_keys($delimiters))) === false) {
             return $name;
         }
 
-        $openerBytes = implode('', array_merge(array_keys($pairs), array_keys($symmetric)));
-        if (strpbrk($name, $openerBytes) === false) {
-            return $name;
-        }
+        [$pairs, $symmetric] = self::splitDelimiters($delimiters);
 
         // ASCII delimiter bytes cannot occur inside valid multibyte characters;
         // scan without allocating a character array.
