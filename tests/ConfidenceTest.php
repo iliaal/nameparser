@@ -389,6 +389,60 @@ class ConfidenceTest extends TestCase
         $this->assertSame($collision, Confidence::assess('García, Ana (Jay,do,Bob'));
     }
 
+    /**
+     * @return array<string, array{string, array<string, string>|null, bool}>
+     */
+    public static function sharedCommaMaskProvider(): array
+    {
+        return [
+            'empty segments around nickname' => ['Smith,,, John (Bob,do,Jr),,', null, false],
+            'structural comma after nickname' => ['Smith, John (Bob,do,Jr),,do', null, true],
+            'unclosed bracket' => ['Smith, John (Bob,do,Jr', null, true],
+            'closed inner span in orphan outer' => ['Smith, John (outer [Bob,do,Jr] tail', null, false],
+            'balanced and orphan quotes' => ["Smith, John \"Bob,do,Jr\" 'orphan,do,", null, true],
+            'mid-word apostrophe' => ["O'Brien,,, John \"Bob,do,Jr\"", null, false],
+            'mixed delimiter table' => ['García,, Ana «Bob,do,Jr»', ['«' => '»', '(' => ')'], false],
+            'mixed table unmatched' => ['García,, Ana «Bob,do,Jr', ['«' => '»', '(' => ')'], true],
+            'longest opener' => ['Smith, John ((Bob,do,Jr))', ['((' => '))', '(' => ')'], false],
+            'ignored delimiter' => ['Smith, John (Bob,do,Jr)', ['(' => ''], true],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>|null  $delimiters
+     */
+    #[DataProvider('sharedCommaMaskProvider')]
+    public function testStandaloneAndParsedConfidenceShareCommaBoundaries(
+        string $input,
+        ?array $delimiters,
+        bool $ambiguous,
+    ): void {
+        $expected = [
+            'ambiguous' => $ambiguous,
+            'notes' => $ambiguous ? ["'do' could be a name or a credential; token is lowercase"] : [],
+        ];
+        $parser = new Parser();
+        if ($delimiters !== null) {
+            $parser->setNicknameDelimiters($delimiters);
+        }
+
+        $this->assertSame($expected, Confidence::assess($input, nicknameDelimiters: $delimiters));
+        $this->assertSame($expected, $parser->parse($input)->getConfidence());
+    }
+
+    public function testSharedCommaMaskPreservesOriginalCredentialToken(): void
+    {
+        $expected = ['ambiguous' => true, 'notes' => ["'do,' could be a name or a credential; token is lowercase"]];
+        foreach ([
+            ['Smith, John (Bob, do, Jr)', []],
+            ['Smith, John "Bob, do, Jr"', []],
+            ['García, Ana «Bob, do, Jr»', ['«' => '»']],
+        ] as [$input, $delimiters]) {
+            $this->assertSame($expected, Confidence::assess($input, nicknameDelimiters: $delimiters));
+            $this->assertSame($expected, (new Parser())->setNicknameDelimiters($delimiters)->parse($input)->getConfidence());
+        }
+    }
+
     public function testFinalPlainCommaSegmentCountsTowardsSharedTokenLimit(): void
     {
         $this->expectException(\LengthException::class);
