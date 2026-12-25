@@ -18,6 +18,12 @@ final class Text
      */
     public const string NORMALIZED_ASCII_NAME_PATTERN = '/\A[\x21-\x7e]++(?: [\x21-\x7e]++)*+\z/';
 
+    /**
+     * A pair of curly double quotes (U+201C to U+201F) in the positions where a
+     * straight pair can wrap a nickname; quotes inside a word do not match.
+     */
+    private const string CURLY_QUOTED_PATTERN = '/(?<=\A|[ ,(\[{<\'])[\x{201C}-\x{201F}]([^"\x{201C}-\x{201F}]*+)[\x{201C}-\x{201F}](?=[ ,)\]}>\']|\z)/u';
+
     private const int MAX_NICKNAME_DELIMITER_BYTES = 64;
 
     private const int MAX_NICKNAME_DELIMITER_PAIRS = 32;
@@ -104,6 +110,36 @@ final class Text
         }
 
         return $stripped;
+    }
+
+    /**
+     * Rewrites “Bob” to "Bob", so a curly pair is read like the configured
+     * straight pair. A curly pair in the default table would instead stop
+     * StructuralCommaSplitter from shielding nickname commas in long input.
+     * Tables without the straight pair, or with a curly delimiter of their own,
+     * leave the text unchanged.
+     *
+     * @param  array<string, string>  $nicknameDelimiters
+     */
+    public static function straightenCurlyQuotes(string $text, array $nicknameDelimiters): string
+    {
+        // U+201C to U+201F start with these two bytes.
+        if (! str_contains($text, "\xE2\x80")) {
+            return $text;
+        }
+
+        $delimiters = self::sanitizeNicknameDelimiters($nicknameDelimiters);
+        if (($delimiters['"'] ?? null) !== '"') {
+            return $text;
+        }
+
+        foreach ($delimiters as $open => $close) {
+            if (preg_match('/[\x{201C}-\x{201F}]/u', $open . $close) === 1) {
+                return $text;
+            }
+        }
+
+        return preg_replace(self::CURLY_QUOTED_PATTERN, '"$1"', $text) ?? $text;
     }
 
     public static function assertInputTokenCount(int $count): void

@@ -59,6 +59,9 @@ cases.
   `SuffixMapper::AMBIGUOUS_KEYS`: `"Jane PA-DO"` keeps `Pa-Do` as the surname.
 - An opening `(` or quote with no matching close no longer swallows the surname
   (`"John (Bob Smith"` keeps `Smith`).
+- A nickname in curly double quotes is read like one in straight quotes:
+  `Robert “Bob” Smith` and `Robert „Bob“ Smith` both give nickname `Bob`. See
+  [Configuration](#configuration) for when this applies.
 - Uniform-uppercase input can't mark a token as initials, so a two-letter given
   name stays a name (`"JO ANDERSON"` keeps `Jo`, not `J` + initial `O`).
   Mixed-case combined initials still split (`"JM Walker"` to `J` `M` Walker).
@@ -367,6 +370,14 @@ Fluent setters on `Parser`:
   and at most 64 bytes. Pairs containing commas, whitespace, or Unicode
   control or format characters are ignored. `getNicknameDelimiters()` returns
   the configured pairs before filtering (or the defaults for an empty array).
+  While the straight pair `"` is configured, a pair of curly double quotes
+  (U+201C to U+201F) around a nickname is rewritten to straight quotes before
+  parsing, and `getSource()` returns the rewritten text. Each quote of the pair
+  must touch a space, comma, bracket, straight single quote or the edge of the
+  name on its outer side, with no straight double quote between them. Curly
+  single quotes are not rewritten, since `’` is also an apostrophe. Nothing is
+  rewritten when a configured pair contains a curly double quote, or on a parser
+  with custom mappers.
 - `setWhitespace($chars)` sets the characters collapsed to spaces (see
   [Parsing limits](#parsing-limits)). A whitespace set that is not valid UTF-8
   throws `InvalidArgumentException`; write a no-break space as `"\u{00A0}"`,

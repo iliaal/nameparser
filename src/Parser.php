@@ -188,6 +188,12 @@ class Parser
 
         $this->assertInputByteBudget($name);
         $name = $this->normalize($name);
+
+        // Custom mappers may hold their own curly delimiters, so they get the text as typed.
+        if (! $this->customMappers || $this->promotedDefaultMappers) {
+            $name = Text::straightenCurlyQuotes($name, $this->getNicknameDelimiters());
+        }
+
         $this->assertInputTokenBudget($name);
 
         $plain = $this->parsePlainName($name);

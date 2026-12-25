@@ -58,6 +58,10 @@ class Confidence
             }
             $validUtf8 = mb_check_encoding($original, 'UTF-8');
             $normalized = self::normalize($original, $whitespace);
+            // Tokens from a parse go with a source whose quotes that parse already settled.
+            if ($tokens === null) {
+                $normalized = Text::straightenCurlyQuotes($normalized, self::delimiters($nicknameDelimiters));
+            }
         }
 
         if ($tokens !== null) {
