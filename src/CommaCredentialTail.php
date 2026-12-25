@@ -294,7 +294,7 @@ final class CommaCredentialTail
             return TokenCredentialClass::DictionaryCredential;
         }
 
-        if (str_contains($token, '/') && SuffixMapper::renderCredential($token, $this->suffixes) !== null) {
+        if (SuffixMapper::isJoinedCredential($token, $this->suffixes)) {
             return TokenCredentialClass::DictionaryCredential;
         }
 
