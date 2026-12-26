@@ -73,6 +73,47 @@ class HyphenJoinedCredentialTest extends TestCase
         $this->assertSame(['Jane', $last, ''], [$name->getFirstname(), $name->getLastname(), $name->getSuffix()]);
     }
 
+    public function testOrdinaryComponentsKeepPriorityOverCompoundKeys(): void
+    {
+        $suffixes = [
+            'aa' => 'AA', 'bb' => 'BB', 'cc' => 'CC',
+            'aa-bb' => 'AB', 'bb-cc' => 'BC', 'bb/dd' => 'BD',
+        ];
+
+        $this->assertSame('AA-BB-CC', SuffixMapper::renderCredential('aa-bb-cc', $suffixes));
+        $this->assertSame('AA-BD', SuffixMapper::renderCredential('aa-bb/dd', $suffixes));
+        $this->assertNull(SuffixMapper::renderCredential('aa-bb-zz', $suffixes));
+        $this->assertNull(SuffixMapper::renderCredential('PA-DO-MA', English::SUFFIXES));
+
+        $name = (new Parser())->parse('Jane Doe, MD/PhD–MBA');
+        $this->assertSame(['Jane', 'Doe', 'MD/PhD–MBA'], [
+            $name->getFirstname(), $name->getLastname(), $name->getSuffix(),
+        ]);
+    }
+
+    public function testCompoundSpanIndexesDoNotLeakAcrossDictionaries(): void
+    {
+        $english = English::SUFFIXES;
+        $custom = $english;
+        unset($custom['pa-c']);
+        $custom['pa/c'] = 'Custom';
+        $this->assertSame('PA-C-MBA', SuffixMapper::renderCredential('PA-C-MBA', $english));
+        $this->assertNull(SuffixMapper::renderCredential('PA-C-MBA', $custom));
+        $this->assertSame('Custom-MBA', SuffixMapper::renderCredential('PA/C-MBA', $custom));
+        $this->assertNull(SuffixMapper::renderCredential('PA/C-MBA', $english));
+        $this->assertSame('PA-C-MBA', SuffixMapper::renderCredential('PA-C-MBA', $english));
+
+        $custom['pa-c'] = 'Changed';
+        $this->assertSame('Changed-MBA', SuffixMapper::renderCredential('PA-C-MBA', $custom));
+
+        $custom['zz/x/y'] = 'Custom-Long';
+        $this->assertSame('MD/Custom-Long', SuffixMapper::renderCredential('MD/ZZ/X/Y', $custom));
+        unset($custom['zz/x/y']);
+        $custom['zz/x'] = 'Custom-Short';
+        $this->assertNull(SuffixMapper::renderCredential('MD/ZZ/X/Y', $custom));
+        $this->assertSame('MD/Custom-Short', SuffixMapper::renderCredential('MD/ZZ/X', $custom));
+    }
+
     public function testOverlappingCompoundKeysFindACompleteJoin(): void
     {
         $suffixes = ['aa' => 'AA', 'aa-bb' => 'AB', 'bb/cc' => 'BC', 'x-y' => 'XY', 'x-y-z' => 'XYZ', 'z-md' => 'ZMD'];

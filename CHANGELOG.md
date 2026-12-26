@@ -18,6 +18,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   parser showed identical peak heap; custom or other language combinations
   retain their existing merge path. No timing improvement is claimed.
 
+### Performance
+
+- Build the compound credential key index only when a mixed or compound
+  join cannot continue with an ordinary dictionary component. Indexes for
+  exact built-in English or German dictionaries are shared; differing
+  custom dictionaries are indexed per call as before. Parsing, exporting
+  and assessing confidence for 72 generated contacts (names from the NPI
+  fixtures, with three joined credentials appended) used 91.46 instead of
+  134.78 ms of CPU per batch of 1,080 names (32% less; AMD EPYC 9V74 Linux
+  x86-64, PHP 8.4.28). A generated contact set using keys with internal
+  separators and an invalid-join control used 71.42 instead of 104.09 ms
+  (31% less). Returned values are unchanged.
+
 ### Fixed
 
 - The surname prefix `St` or `St.` renders as `St.` instead of `st.`: `Mary St. John`
