@@ -81,7 +81,7 @@ cases.
 
 ## Requirements
 
-- PHP 8.3+ (tested through 8.5)
+- PHP 8.3+ (CI tests PHP 8.3 through 8.6)
 - `ext-mbstring`
 
 ## Installation
