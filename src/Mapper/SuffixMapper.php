@@ -2,6 +2,8 @@
 
 namespace Iliaal\NameParser\Mapper;
 
+use Iliaal\NameParser\Language\English;
+use Iliaal\NameParser\Language\German;
 use Iliaal\NameParser\Part\AbstractPart;
 use Iliaal\NameParser\Part\Ignored;
 use Iliaal\NameParser\Part\Nickname;
@@ -431,24 +433,9 @@ class SuffixMapper extends AbstractMapper
         $pieces = self::splitJoin($token);
         $count = intdiv(count($pieces) + 1, 2);
 
-        /** @var array<string, array<int, int>> $spans */
-        $spans = [];
-        // A compound key spanning a two-part token would have matched the whole token.
-        if ($count > 2) {
-            foreach ($suffixes as $key => $rendered) {
-                if (! is_string($key) || strpbrk($key, self::JOIN_BYTES) === false) {
-                    continue;
-                }
-
-                $keyPieces = self::splitJoin($key);
-                $length = intdiv(count($keyPieces) + 1, 2);
-                $spans[Text::key($keyPieces[0])][$length] = $length;
-            }
-            foreach ($spans as &$lengths) {
-                rsort($lengths);
-            }
-            unset($lengths);
-        }
+        // Build the compound-key index only if a route cannot continue
+        // with an ordinary component.
+        $spans = null;
 
         // A route stores one dictionary key, and its length in pieces, whose
         // remaining suffix can be rendered. The terminal sentinel is present
@@ -463,6 +450,8 @@ class SuffixMapper extends AbstractMapper
                 continue;
             }
 
+            // A compound key spanning two parts would have matched the whole token.
+            $spans ??= $count > 2 ? self::compoundCredentialSpans($suffixes) : [];
             foreach ($spans[$key] ?? [] as $length) {
                 if (! isset($routes[$i + $length])) {
                     continue;
@@ -491,6 +480,51 @@ class SuffixMapper extends AbstractMapper
         }
 
         return $anchored ? $rendered : null;
+    }
+
+    /**
+     * @param  array<int|string, string>  $suffixes
+     * @return array<string, non-empty-array<int, int>>
+     */
+    private static function compoundCredentialSpans(array $suffixes): array
+    {
+        // Reuse only indexes for the exact built-in dictionary contents.
+        // Differing custom tables always derive fresh spans.
+        static $english = null;
+        static $german = null;
+
+        if ($suffixes === English::SUFFIXES) {
+            return $english ??= self::buildCompoundCredentialSpans(English::SUFFIXES);
+        }
+        if ($suffixes === German::SUFFIXES) {
+            return $german ??= self::buildCompoundCredentialSpans(German::SUFFIXES);
+        }
+
+        return self::buildCompoundCredentialSpans($suffixes);
+    }
+
+    /**
+     * @param  array<int|string, string>  $suffixes
+     * @return array<string, non-empty-array<int, int>>
+     */
+    private static function buildCompoundCredentialSpans(array $suffixes): array
+    {
+        $spans = [];
+        foreach ($suffixes as $key => $rendered) {
+            if (! is_string($key) || strpbrk($key, self::JOIN_BYTES) === false) {
+                continue;
+            }
+
+            $keyPieces = self::splitJoin($key);
+            $length = intdiv(count($keyPieces) + 1, 2);
+            $spans[Text::key($keyPieces[0])][$length] = $length;
+        }
+        foreach ($spans as &$lengths) {
+            rsort($lengths);
+        }
+        unset($lengths);
+
+        return $spans;
     }
 
     /**
