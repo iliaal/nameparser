@@ -374,7 +374,9 @@ Fluent setters on `Parser`:
   (U+201C to U+201F) around a nickname is rewritten to straight quotes before
   parsing, and `getSource()` returns the rewritten text. Each quote of the pair
   must touch a space, comma, bracket, straight single quote or the edge of the
-  name on its outer side, with no straight double quote between them. Curly
+  name on its outer side, with no straight double quote between them. A
+  complete custom wrapper directly enclosing a curly pair at token boundaries
+  also works, such as `«“Bob”»` with a configured `«` / `»` pair. Curly
   single quotes are not rewritten, since `’` is also an apostrophe. Nothing is
   rewritten when a configured pair contains a curly double quote, or on a parser
   with custom mappers.

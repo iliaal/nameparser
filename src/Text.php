@@ -2,6 +2,8 @@
 
 namespace Iliaal\NameParser;
 
+use Iliaal\NameParser\Mapper\NicknameMapper;
+
 /**
  * Shared normalization keeps parser and confidence case signals consistent.
  *
@@ -139,7 +141,25 @@ final class Text
             }
         }
 
-        return preg_replace(self::CURLY_QUOTED_PATTERN, '"$1"', $text) ?? $text;
+        $text = preg_replace(self::CURLY_QUOTED_PATTERN, '"$1"', $text) ?? $text;
+        if ($delimiters === NicknameMapper::DEFAULT_DELIMITERS) {
+            return $text;
+        }
+
+        // Custom wrappers can have multibyte or multi-character endpoints.
+        // Only normalize a directly enclosed quote pair at real token boundaries.
+        foreach ($delimiters as $open => $close) {
+            if ((NicknameMapper::DEFAULT_DELIMITERS[$open] ?? null) === $close
+                || ! str_contains($text, (string) $open . "\xE2\x80")) {
+                continue;
+            }
+            $pattern = '/(?<=\A|[ ,])(' . preg_quote((string) $open, '/') . ')'
+                . '[\x{201C}-\x{201F}]([^"\x{201C}-\x{201F}]*+)[\x{201C}-\x{201F}]'
+                . '(' . preg_quote($close, '/') . ')(?=[ ,]|[.;:]+(?:[ ,]|\z)|\z)/u';
+            $text = preg_replace($pattern, '$1"$2"$3', $text) ?? $text;
+        }
+
+        return $text;
     }
 
     public static function assertInputTokenCount(int $count): void
