@@ -111,6 +111,72 @@ class CurlyQuotedNicknameTest extends TestCase
         $this->assertSame('Rob', $name->getNickname());
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function customWrappers(): array
+    {
+        return [
+            'Unicode wrapper' => ['«', '»'],
+            'symmetric wrapper' => ['|', '|'],
+            'multi-character wrapper' => ['BEGIN', 'END'],
+            'regex punctuation' => ['<@', '@>'],
+        ];
+    }
+
+    #[DataProvider('customWrappers')]
+    public function testCurlyPairInsideCustomWrapperMatchesStraightQuotes(string $open, string $close): void
+    {
+        $delimiters = ['"' => '"', $open => $close];
+        $parser = (new Parser())->setNicknameDelimiters($delimiters);
+        foreach ([
+            ['Robert ', 'Bob', ' Smith'],
+            ['Smith, Robert ', 'Bob, Jr', ', MD'],
+            ['Lord ', 'Doc, Jay', ' Smith'],
+            ['Robert ', 'Bob', '; Smith'],
+        ] as [$prefix, $nickname, $suffix]) {
+            $curly = $prefix . $open . '“' . $nickname . '”' . $close . $suffix;
+            $straight = $prefix . $open . '"' . $nickname . '"' . $close . $suffix;
+            $want = $parser->parse($straight);
+            $actual = $parser->parse($curly);
+            $this->assertSame($want->getAll(), $actual->getAll());
+            $this->assertSame($straight, $actual->getSource());
+            $this->assertSame($want->getConfidence(), $actual->getConfidence());
+            $this->assertSame(
+                Confidence::assess($straight, nicknameDelimiters: $delimiters),
+                Confidence::assess($curly, nicknameDelimiters: $delimiters),
+            );
+        }
+    }
+
+    #[DataProvider('customWrappers')]
+    public function testCustomWrapperRequiresCompleteTokenBoundary(string $open, string $close): void
+    {
+        $parser = (new Parser())->setNicknameDelimiters(['"' => '"', $open => $close]);
+        foreach ([
+            'Robert X' . $open . '“Bob”' . $close . ' Smith',
+            'Robert ' . $open . '“Bob”' . $close . 'Y Smith',
+            'Robert ' . $open . '“Bob” Smith',
+            'Robert ' . $open . '“B"B”' . $close . ' Smith',
+        ] as $input) {
+            $this->assertSame($input, $parser->parse($input)->getSource());
+        }
+    }
+
+    public function testDefaultAndExplicitCurlyDelimiterPreserveTheirExistingReading(): void
+    {
+        $input = 'Robert "“Bob”" Smith';
+        $this->assertSame($input, (new Parser())->parse($input)->getSource());
+
+        $input = 'Robert «“Bob”» Smith';
+        foreach ([
+            ['«' => '»'],
+            ['"' => '"', '«' => '»', '“' => '”'],
+        ] as $delimiters) {
+            $this->assertSame($input, (new Parser())->setNicknameDelimiters($delimiters)->parse($input)->getSource());
+        }
+    }
+
     public function testCustomMappersGetTheTextAsTyped(): void
     {
         $input = 'Robert “Bob” Smith';
