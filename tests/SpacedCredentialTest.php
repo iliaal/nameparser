@@ -6,7 +6,9 @@ use Iliaal\NameParser\Confidence;
 use Iliaal\NameParser\Language\English;
 use Iliaal\NameParser\Mapper\FirstnameMapper;
 use Iliaal\NameParser\Mapper\LastnameMapper;
+use Iliaal\NameParser\Mapper\SuffixMapper;
 use Iliaal\NameParser\Parser;
+use Iliaal\NameParser\Text;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -41,6 +43,10 @@ class SpacedCredentialTest extends TestCase
             'uppercase L. Ac.' => ['JOHN SMITH, L. AC.', 'JOHN SMITH, L.AC.', $john + ['suffix' => 'LAc']],
             'initial before Ph. D.' => ['Smith, John R. Ph. D.', 'Smith, John R. Ph.D.', $john + ['initials' => 'R.', 'suffix' => 'PhD']],
             'two without a space between' => ['John Smith, R. Ph.,Ph. D.', 'John Smith, R.Ph.,Ph.D.', $john + ['suffix' => 'RPh PhD']],
+            'before other credentials' => ['John Smith Ph. D. R. Ph. MD-MBA', 'John Smith Ph.D. R.Ph. MD-MBA', $john + ['suffix' => 'PhD RPh MD-MBA']],
+            'before a credential and a comma' => ['John Smith Ph. D. MD,RN', 'John Smith Ph.D. MD,RN', $john + ['suffix' => 'PhD MD RN']],
+            'before an ambiguous credential' => ['John Smith Ph. D. MA', 'John Smith Ph.D. MA', $john + ['suffix' => 'PhD MA']],
+            'before the comma' => ['Smith PH D, John', 'Smith PHD, John', $phd],
             'two credentials' => ['John Smith, R. Ph., Ph. D.', 'John Smith, R.Ph., Ph.D.', $john + ['suffix' => 'RPh PhD']],
         ];
     }
@@ -75,6 +81,7 @@ class SpacedCredentialTest extends TestCase
             'in a nickname' => ['John "Ph. D." Smith'],
             'comma between the words' => ['Smith, Ph., D.'],
             'other second word' => ['Smith, Ph. E.'],
+            'before a surname, with periods' => ['John Ph. D. Smith'],
         ];
     }
 
@@ -82,6 +89,90 @@ class SpacedCredentialTest extends TestCase
     public function testOtherTextIsNotJoined(string $input): void
     {
         $this->assertSame($input, (new Parser())->parse($input)->getSource());
+    }
+
+    /**
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function initials(): array
+    {
+        $john = ['firstname' => 'John', 'initials' => 'P H D', 'lastname' => 'Smith'];
+
+        return [
+            'before the surname' => ['John PH D Smith', $john],
+            'before the surname and a credential' => ['John PH D Smith MD', $john + ['suffix' => 'MD']],
+            'before the surname and a comma' => ['John PH D Smith, RN', $john + ['suffix' => 'RN']],
+            'before the given name' => ['Smith, PH D John', $john],
+            'before a middle name' => ['Smith, John PH D Paul', $john + ['middlename' => 'Paul']],
+            'before a surname that is also a credential' => ['John PH D Do', ['lastname' => 'Do'] + $john],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $expected
+     */
+    #[DataProvider('initials')]
+    public function testInitialsBeforeANameStayInitials(string $input, array $expected): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertEquals($expected, $name->getAll());
+        $this->assertSame($input, $name->getSource());
+    }
+
+    /**
+     * Joining credentials must not hide words from the token limit.
+     */
+    public function testTokenLimitCountsTheWordsAsTyped(): void
+    {
+        $atLimit = 'John' . str_repeat(' Ph. D.', intdiv(Text::MAX_INPUT_TOKENS, 2) - 1) . ' MD';
+
+        $this->assertSame('John', (new Parser())->parse($atLimit)->getFirstname());
+        $this->assertFalse(Confidence::assess($atLimit)['ambiguous']);
+
+        $refused = 0;
+        foreach ([(new Parser())->parse(...), Confidence::assess(...)] as $entryPoint) {
+            foreach ([' MD', " MD\xFF"] as $extra) {
+                try {
+                    $entryPoint($atLimit . $extra);
+                } catch (\LengthException) {
+                    $refused++;
+                }
+            }
+        }
+        $this->assertSame(4, $refused);
+    }
+
+    public function testReferenceInTheDictionaryDoesNotChangeTheCachedCredentials(): void
+    {
+        $rendered = 'PhD';
+        $suffixes = ['phd' => &$rendered];
+        $this->assertSame('Smith Ph.D.', SuffixMapper::joinSpacedCredentials('Smith Ph. D.', $suffixes));
+
+        $rendered = 'PHD';
+        $this->assertSame('Smith Ph. D.', SuffixMapper::joinSpacedCredentials('Smith Ph. D.', $suffixes));
+    }
+
+    public function testOnlySmallDictionariesAreCached(): void
+    {
+        $property = new \ReflectionProperty(SuffixMapper::class, 'spacedCredentials');
+        $filler = array_fill_keys(array_map(static fn(int $i): string => "x$i", range(1, 4095)), 'X');
+        $longKey = str_repeat('x', 64);
+        $dictionaries = [
+            'entries at the limit' => [['phd' => 'PhD'] + $filler, true],
+            'one entry more' => [['phd' => 'PhD', 'md' => 'MD'] + $filler, false],
+            'strings at the limit' => [['phd' => 'PhD', $longKey => $longKey], true],
+            'longer key' => [['phd' => 'PhD', $longKey . 'x' => 'X'], false],
+            'longer credential' => [['phd' => 'PhD', 'x' => $longKey . 'x'], false],
+        ];
+
+        foreach ($dictionaries as $case => [$suffixes, $isCached]) {
+            SuffixMapper::joinSpacedCredentials('Smith Ph. D.', ['phd' => 'PhD']);
+            $this->assertSame('Smith Ph.D.', SuffixMapper::joinSpacedCredentials('Smith Ph. D.', $suffixes), $case);
+            $cache = $property->getValue();
+            $this->assertIsArray($cache);
+            $this->assertSame($isCached ? $suffixes : ['phd' => 'PhD'], $cache[0], $case);
+        }
     }
 
     public function testConfiguredCredentialsFollowTheirRenderedForm(): void

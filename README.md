@@ -59,8 +59,10 @@ cases.
   `SuffixMapper::AMBIGUOUS_KEYS`: `"Jane PA-DO"` keeps `Pa-Do` as the surname.
 - `Ph. D.`, `Psy. D.`, `Pharm. D.`, `R. Ph.`, and `L. Ac.` written with a space
   are read like `Ph.D.`, and `getSource()` returns the joined form. `Ph D` and
-  `R Ph` need no periods. `M. D.` with a space may be two initials, so it is not
-  joined; neither are the first two words of the input. A configured credential
+  `R Ph` need no periods. They are joined only at the end of the name or before a
+  comma or another credential: `"John PH D Smith"` keeps the initials `P H D`.
+  `M. D.` with a space may be two initials, so it is not joined; neither are the
+  first two words of the input. A configured credential
   follows its rendered form: `EdD` also matches `Ed. D.`. A parser with custom
   mappers gets the text as typed.
 - An opening `(` or quote with no matching close no longer swallows the surname
