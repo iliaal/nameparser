@@ -126,6 +126,13 @@ class Parser
     private static ?array $englishDictionaryWords = null;
 
     /**
+     * The exact built-in German language has immutable dictionaries too.
+     *
+     * @var array<array-key, true>|null
+     */
+    private static ?array $germanDictionaryWords = null;
+
+    /**
      * An exact English/German pair has immutable dictionary keys, with
      * one entry per precedence order.
      *
@@ -293,9 +300,14 @@ class Parser
      */
     private function dictionaryWordsForLanguage(): array
     {
-        if (count($this->languages) === 1
-            && $this->languages[array_key_first($this->languages)]::class === English::class) {
-            return self::$englishDictionaryWords ??= $this->collectDictionaryWords();
+        if (count($this->languages) === 1) {
+            $language = $this->languages[array_key_first($this->languages)];
+            if ($language::class === English::class) {
+                return self::$englishDictionaryWords ??= $this->collectDictionaryWords();
+            }
+            if ($language::class === German::class) {
+                return self::$germanDictionaryWords ??= $this->collectDictionaryWords();
+            }
         }
 
         if (count($this->languages) === 2) {

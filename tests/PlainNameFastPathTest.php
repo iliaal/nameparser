@@ -205,6 +205,76 @@ class PlainNameFastPathTest extends TestCase
         }
     }
 
+    public function testBuiltinPairPlainNameIndexesArePopulatedAndReusedPerOrder(): void
+    {
+        $cache = new \ReflectionProperty(Parser::class, 'builtinPairDictionaryWords');
+        $instance = new \ReflectionProperty(Parser::class, 'dictionaryWords');
+        $previous = $cache->getValue();
+        $cache->setValue(null, []);
+
+        try {
+            foreach ([
+                [3 => new English(), 8 => new German()],
+                [4 => new German(), 9 => new English()],
+            ] as $languages) {
+                $key = $languages[array_key_first($languages)]::class;
+                $first = new Parser($languages);
+                $this->assertSame('Schmidt', $first->parse('Anna Schmidt')->getLastname());
+                $indexes = $cache->getValue();
+                $this->assertIsArray($indexes);
+                $this->assertArrayHasKey($key, $indexes);
+                $words = $indexes[$key];
+                $this->assertIsArray($words);
+                $this->assertTrue($words['herr']);
+                $this->assertTrue($words['md']);
+                $this->assertSame($words, $instance->getValue($first));
+                $this->assertArrayNotHasKey('__plain_index_probe', $words);
+
+                // A hit must keep a planted marker: an equivalent rebuild would discard it.
+                $words['__plain_index_probe'] = true;
+                $indexes[$key] = $words;
+                $cache->setValue(null, $indexes);
+                $second = new Parser($languages);
+                $this->assertSame('Schmidt', $second->parse('Anna Schmidt')->getLastname());
+                $this->assertSame($indexes[$key], $instance->getValue($second));
+                $this->assertSame($indexes, $cache->getValue());
+            }
+        } finally {
+            $cache->setValue(null, $previous);
+        }
+    }
+
+    public function testSingleBuiltinPlainNameIndexesArePopulatedAndReused(): void
+    {
+        $instance = new \ReflectionProperty(Parser::class, 'dictionaryWords');
+        foreach ([
+            ['englishDictionaryWords', new English(), 'md'],
+            ['germanDictionaryWords', new German(), 'herr'],
+        ] as [$property, $language, $word]) {
+            $cache = new \ReflectionProperty(Parser::class, $property);
+            $previous = $cache->getValue();
+            $cache->setValue(null, null);
+
+            try {
+                $first = new Parser([7 => $language]);
+                $this->assertSame('Schmidt', $first->parse('Anna Schmidt')->getLastname());
+                $words = $cache->getValue();
+                $this->assertIsArray($words);
+                $this->assertTrue($words[$word]);
+                $this->assertSame($words, $instance->getValue($first));
+
+                $words['__plain_index_probe'] = true;
+                $cache->setValue(null, $words);
+                $second = new Parser([$language]);
+                $this->assertSame('Schmidt', $second->parse('Anna Schmidt')->getLastname());
+                $this->assertSame($words, $instance->getValue($second));
+                $this->assertSame($words, $cache->getValue());
+            } finally {
+                $cache->setValue(null, $previous);
+            }
+        }
+    }
+
     public function testCustomDictionariesDoNotShareThePlainNameIndex(): void
     {
         $german = new class extends German {

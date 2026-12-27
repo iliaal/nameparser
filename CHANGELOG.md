@@ -20,6 +20,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- Parsers with exactly one built-in German language reuse the plain-name
+  dictionary-word index. Parsing, exporting, rendering and assessing
+  confidence for 48 synthetic German contact names with a fresh parser per
+  name took 140.98 instead of 187.72 ms of CPU per 19,200 names (24% median
+  paired reduction; seven randomized pairs, AMD EPYC 9V74 Linux x86-64,
+  PHP 8.4.28). A mixed 64-name contact set with titles, non-ASCII names,
+  prefixes and nicknames took 361.03 instead of 449.79 ms per 25,600 names
+  (15% median paired reduction). Retaining 2,048 parser/Name pairs reduced
+  incremental peak PHP heap from 7,562,128 to 4,825,688 bytes (36% less).
+  Retaining only Names and reusing a parser showed no meaningful gain.
+  Returned values and other language configurations are unchanged.
+
 - Parsers configured with exactly one built-in English and one built-in
   German language reuse the plain-name fast path's dictionary-word index,
   separately for each precedence order. Parsing, exporting, rendering and
