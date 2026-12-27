@@ -138,14 +138,14 @@ class LastnameMapperTest extends AbstractMapperTestCase
         yield 'custom given name' => [new class ('Jean') extends GivenNamePart {}, true];
         yield 'empty initial' => [new Initial(''), false];
         yield 'empty firstname' => [new Firstname(''), false];
-        yield 'salutation' => [new Salutation('Dr.'), false];
+        yield 'salutation' => [new Salutation('Dr.'), true];
         yield 'nickname' => [new Nickname('Jack'), false];
         yield 'suffix' => [new Suffix('MD'), false];
         yield 'ignored' => [new Ignored('and'), false];
     }
 
     #[DataProvider('precedingPartProvider')]
-    public function testMappedGivenNamesAllowFollowingSurnameParticle(AbstractPart $previous, bool $binds): void
+    public function testMappedGivenNameOrTitleAllowsFollowingSurnameParticle(AbstractPart $previous, bool $binds): void
     {
         $parts = $this->getMapper()->map([$previous, 'van', 'Gogh']);
 
