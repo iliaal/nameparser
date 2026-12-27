@@ -60,7 +60,7 @@ class HyphenJoinedCredentialTest extends TestCase
         yield 'Junior and Senior' => ['Jane Junior-Senior', 'Junior-Senior'];
         yield 'title-case ambiguous key' => ['Jane Do-PhD', 'Do-PhD'];
         yield 'single-letter numeral' => ['Jane V-MD', 'V-Md'];
-        yield 'unknown credential' => ['Jane MD-MPH', 'Md-Mph'];
+        yield 'unknown credential' => ['Jane MD-XYZ', 'Md-Xyz'];
         yield 'empty side' => ['Jane MD-', 'Md-'];
         yield 'doubled hyphen' => ['Jane MD--PhD', 'MD--PhD'];
     }

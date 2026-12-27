@@ -123,7 +123,7 @@ class SlashJoinedCredentialTest extends TestCase
         yield 'title-case ambiguous key' => ['Jane Do/PhD', 'Do/PhD'];
         yield 'single-letter numeral' => ['Jane V/MD', 'V/Md'];
         yield 'empty side' => ['Jane MD/', 'Md/'];
-        yield 'unknown credential' => ['Jane MD/MPH', 'Md/Mph'];
+        yield 'unknown credential' => ['Jane MD/XYZ', 'Md/Xyz'];
     }
 
     #[DataProvider('otherSlashTokens')]
