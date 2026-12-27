@@ -36,6 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The surname prefix `St` or `St.` renders as `St.` instead of `st.`: `Mary St. John`
   and `MARY ST JOHN` give last name `St. John`, not `st. John`. The same applies
   inside a middle name, as in `Smith, Mary St. Clair`.
+- The English dictionary knows 32 more credentials, for example `CPA`, `DNP`,
+  `MPH`, `MSc` and `RN-BC`. `John Smith CPA` gave last name `Cpa` and middle name
+  `Smith`; it now gives last name `Smith` and suffix `CPA`.
 - Slash-joined credentials now accept dictionary keys that contain a slash,
   such as `OTR/L/PhD` and `MD/OTR/L`, while preserving the credential casing
   and single-character guards for each dictionary key.
