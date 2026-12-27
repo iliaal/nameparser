@@ -330,6 +330,72 @@ class ConfidenceTest extends TestCase
         );
     }
 
+    public function testShortCommaTokenizerPreservesOnlyAsciiBoundaries(): void
+    {
+        $tokenize = new \ReflectionMethod(Confidence::class, 'tokenize');
+        $delimiters = \Iliaal\NameParser\Mapper\NicknameMapper::DEFAULT_DELIMITERS;
+        $this->assertSame(['García', "Ana\tMaría", '0', "do\u{00A0}vi", 'MS'], $tokenize->invoke(
+            null,
+            " , García,,, Ana\tMaría, 0 , do\u{00A0}vi, MS,, ",
+            $delimiters,
+        ));
+        $this->assertSame([], $tokenize->invoke(null, ', , ,', $delimiters));
+
+        $this->assertSame(['Smith', 'John', '(Bob,do,Jr)', 'vi'], $tokenize->invoke(
+            null,
+            'Smith, John (Bob,do,Jr),,vi',
+            $delimiters,
+        ));
+        $this->assertSame(['García', 'Ana', '«Bob,do,Jr»', 'vi'], $tokenize->invoke(
+            null,
+            'García, Ana «Bob,do,Jr»,,vi',
+            ['«' => '»'],
+        ));
+    }
+
+    public function testCommaTokenizerKeepsTheEarlyTokenBudget(): void
+    {
+        $tokenize = new \ReflectionMethod(Confidence::class, 'tokenize');
+        $delimiters = \Iliaal\NameParser\Mapper\NicknameMapper::DEFAULT_DELIMITERS;
+        foreach ([4096, 4097] as $bytes) {
+            $prefix = str_repeat('A,', 2047);
+            $last = str_repeat('B', $bytes - strlen($prefix));
+            $tokens = $tokenize->invoke(null, $prefix . $last, $delimiters);
+            $this->assertSame([...array_fill(0, 2047, 'A'), $last], $tokens);
+        }
+
+        $atLimit = str_repeat('A,', self::MAX_INPUT_TOKENS - 1) . 'B';
+        $tokens = $tokenize->invoke(null, $atLimit, $delimiters);
+        $this->assertIsArray($tokens);
+        $this->assertCount(self::MAX_INPUT_TOKENS, $tokens);
+
+        $this->expectException(\LengthException::class);
+        $this->expectExceptionMessage('Name input exceeds the 65536-token limit.');
+        $tokenize->invoke(null, $atLimit . ',B', $delimiters);
+    }
+
+    public function testShortCommaTokenizerFallsBackOnPcreFailure(): void
+    {
+        $tokenize = new \ReflectionMethod(Confidence::class, 'tokenize');
+        $delimiters = \Iliaal\NameParser\Mapper\NicknameMapper::DEFAULT_DELIMITERS;
+        $input = 'Smith, John, do';
+        $expected = ['Smith', 'John', 'do'];
+
+        // Warm the delimiter sanitizer before constraining PCRE.
+        $this->assertSame($expected, $tokenize->invoke(null, $input, $delimiters));
+        $oldJit = (string) ini_get('pcre.jit');
+        $oldLimit = (string) ini_get('pcre.backtrack_limit');
+        try {
+            ini_set('pcre.jit', '0');
+            ini_set('pcre.backtrack_limit', '0');
+            $this->assertFalse(preg_split('/[ ,]+/', $input, -1, PREG_SPLIT_NO_EMPTY));
+            $this->assertSame($expected, $tokenize->invoke(null, $input, $delimiters));
+        } finally {
+            ini_set('pcre.backtrack_limit', $oldLimit);
+            ini_set('pcre.jit', $oldJit);
+        }
+    }
+
     public function testEmptyWhitespacePreservesTabsBeforeConfidenceTokenization(): void
     {
         $this->assertSame(

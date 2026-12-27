@@ -214,6 +214,15 @@ class Confidence
         // Use the same matched spans and byte offsets as Parser. Read token
         // contents from the original string so masked nickname commas survive.
         $masked = StructuralCommaSplitter::mask($normalized, $nicknameDelimiters);
+        // Bound the bulk split to ordinary names, far below the token limit.
+        // Without masked commas, every space or comma is a separator.
+        if (strlen($normalized) <= 4096 && $masked === $normalized) {
+            $split = preg_split('/[ ,]+/', $normalized, -1, PREG_SPLIT_NO_EMPTY);
+            if ($split !== false) {
+                return $split;
+            }
+        }
+
         $tokens = [];
         $segmentStart = 0;
         while (($position = strpos($masked, ',', $segmentStart)) !== false) {
