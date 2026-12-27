@@ -126,6 +126,14 @@ class Parser
     private static ?array $englishDictionaryWords = null;
 
     /**
+     * An exact English/German pair has immutable dictionary keys, with
+     * one entry per precedence order.
+     *
+     * @var array<string, array<array-key, true>>
+     */
+    private static array $builtinPairDictionaryWords = [];
+
+    /**
      * Reuse Unicode case analysis within one parse; release entries afterward.
      *
      * @var array<string, array{letters: string, upper: bool, lower: bool, cased: bool}>
@@ -288,6 +296,14 @@ class Parser
         if (count($this->languages) === 1
             && $this->languages[array_key_first($this->languages)]::class === English::class) {
             return self::$englishDictionaryWords ??= $this->collectDictionaryWords();
+        }
+
+        if (count($this->languages) === 2) {
+            [$first, $second] = array_values($this->languages);
+            if (($first::class === English::class && $second::class === German::class)
+                || ($first::class === German::class && $second::class === English::class)) {
+                return self::$builtinPairDictionaryWords[$first::class] ??= $this->collectDictionaryWords();
+            }
         }
 
         return $this->collectDictionaryWords();

@@ -20,6 +20,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- Parsers configured with exactly one built-in English and one built-in
+  German language reuse the plain-name fast path's dictionary-word index,
+  separately for each precedence order. Parsing, exporting, rendering and
+  assessing confidence for 74 plain-path NPI contact fixtures with a fresh
+  parser per name used median 345 instead of 1,644 ms of CPU per 18,500
+  contacts (79% less; nine randomized pairs, AMD EPYC 9V74 Linux x86-64,
+  PHP 8.4.28; noisy timings, median paired reduction 68%). All 180 NPI
+  contacts, including names that require mappers, used 1,225 instead of
+  1,956 ms per 14,400 contacts (11 pairs). Reusing one parser on the plain
+  fixtures showed no reliable gain. Retaining 2,048 plain contact parser
+  and Name pairs reduced peak incremental PHP heap from 30,328,392 to
+  4,634,912 bytes. Values and custom dictionary handling are unchanged.
+
 - Standalone confidence assessment splits comma-delimited inputs of up to
   4,096 bytes with no protected nickname commas in one pass, keeping the bounded
   tokenizer for longer inputs, protected commas, or a failed split. Assessing
