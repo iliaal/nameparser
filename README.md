@@ -57,6 +57,12 @@ cases.
   may be surnames. Names are hyphenated too, so a join with a hyphen or en dash
   also needs one credential that is neither `Junior`, `Senior`, nor a key of
   `SuffixMapper::AMBIGUOUS_KEYS`: `"Jane PA-DO"` keeps `Pa-Do` as the surname.
+- `Ph. D.`, `Psy. D.`, `Pharm. D.`, `R. Ph.`, and `L. Ac.` written with a space
+  are read like `Ph.D.`, and `getSource()` returns the joined form. `Ph D` and
+  `R Ph` need no periods. `M. D.` with a space may be two initials, so it is not
+  joined; neither are the first two words of the input. A configured credential
+  follows its rendered form: `EdD` also matches `Ed. D.`. A parser with custom
+  mappers gets the text as typed.
 - An opening `(` or quote with no matching close no longer swallows the surname
   (`"John (Bob Smith"` keeps `Smith`).
 - A nickname in curly double quotes is read like one in straight quotes:

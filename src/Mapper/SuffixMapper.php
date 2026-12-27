@@ -74,6 +74,14 @@ class SuffixMapper extends AbstractMapper
     private const string JOIN_BYTES = "/-\xE2";
 
     /**
+     * The last suffix dictionary joinSpacedCredentials() saw, and its
+     * two-word credentials: first word, second word, and a pattern for the pair.
+     *
+     * @var array{array<int|string, string>, array<string, array<string, string>>}|null
+     */
+    private static ?array $spacedCredentials = null;
+
+    /**
      * @var array<string, string>
      */
     private array $spanDelimiters;
@@ -361,6 +369,95 @@ class SuffixMapper extends AbstractMapper
         }
 
         return true;
+    }
+
+    /**
+     * Rewrites "Ph. D." to "Ph.D.", so a two-word abbreviation written with a
+     * space is one token, as it is without one. Only dictionary credentials whose
+     * rendered form shows two words, at least one of them longer than a letter,
+     * qualify: PhD, RPh and LAc, but not MD, since "M. D." may be initials. A
+     * word needs its period unless it is all consonants: "Ph" is no name, but the
+     * "Ed" of a configured EdD is. The first word of the text is never rewritten.
+     *
+     * @internal Shared by Parser and Confidence.
+     *
+     * @param  array<int|string, string>  $suffixes
+     */
+    public static function joinSpacedCredentials(string $text, array $suffixes): string
+    {
+        // Skip names in which no word but the first could start one.
+        if (preg_match('/[ ,](?:[^ ,]*\.|[^ ,aeiouy]+) /i', $text) !== 1) {
+            return $text;
+        }
+
+        if (self::$spacedCredentials === null || self::$spacedCredentials[0] !== $suffixes) {
+            self::$spacedCredentials = [$suffixes, self::spacedCredentials($suffixes)];
+        }
+
+        $pairs = self::$spacedCredentials[1];
+        if ($pairs === []) {
+            return $text;
+        }
+
+        $tokens = explode(' ', $text);
+
+        // Work backwards: in "R. Ph. D." the "Ph." belongs to the credential after it.
+        for ($i = count($tokens) - 2; $i >= 0; $i--) {
+            $comma = strrpos($tokens[$i], ',');
+            if ($i === 0 && $comma === false) {
+                break;
+            }
+
+            $first = $comma === false ? $tokens[$i] : substr($tokens[$i], $comma + 1);
+            $seconds = $pairs[Text::key($first)] ?? null;
+            if ($seconds === null) {
+                continue;
+            }
+
+            // Punctuation after the credential stays where it is.
+            $second = substr($tokens[$i + 1], 0, strcspn($tokens[$i + 1], ',;:'));
+            $pattern = $seconds[Text::key($second)] ?? null;
+            if ($pattern === null || preg_match($pattern, $first . ' ' . $second) !== 1) {
+                continue;
+            }
+
+            $key = Text::key($first . $second);
+            if (isset(self::AMBIGUOUS_KEYS[$key])
+                && ! Text::matchesCredentialCase($first . $second, $suffixes[$key])) {
+                continue;
+            }
+
+            $tokens[$i] .= $tokens[$i + 1];
+            unset($tokens[$i + 1]);
+        }
+
+        return implode(' ', $tokens);
+    }
+
+    /**
+     * @param  array<int|string, string>  $suffixes
+     * @return array<string, array<string, string>>
+     */
+    private static function spacedCredentials(array $suffixes): array
+    {
+        $pairs = [];
+        foreach ($suffixes as $key => $rendered) {
+            if (mb_strlen($rendered, 'UTF-8') < 3
+                || Text::key($rendered) !== (string) $key
+                || preg_match('/\A(\p{Lu}\p{Ll}*)(\p{Lu}\p{Ll}*)\z/u', $rendered, $words) !== 1) {
+                continue;
+            }
+
+            $pattern = [];
+            foreach ([$words[1], $words[2]] as $word) {
+                $optional = preg_match('/\A[b-df-hj-np-tv-xz]+\z/i', $word) === 1;
+                $pattern[] = $word . ($optional ? '\.?' : '\.');
+            }
+
+            $pairs[Text::key($words[1])][Text::key($words[2])] = '/\A' . implode(' ', $pattern) . '\z/iu';
+        }
+
+        return $pairs;
     }
 
     /**

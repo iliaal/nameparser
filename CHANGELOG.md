@@ -42,6 +42,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Credentials joined by a hyphen or en dash, such as `MD-PhD` and `PA-C-MBA`,
   are read as a suffix instead of replacing the name: `Jane Doe, MD-PhD` gave
   first name `MD-PhD` and last name `Jane Doe`.
+- `Ph. D.`, `Psy. D.`, `Pharm. D.`, `R. Ph.` and `L. Ac.` written with a space
+  are read as one credential: `John Smith, Ph. D.` gave first name `Ph.` and last
+  name `John Smith`. `getSource()` returns the joined form, such as `Ph.D.`.
 - With the default nickname delimiters, `Robert “Bob” Smith` gives nickname
   `Bob` instead of middle name `“Bob”`, as straight quotes already did.
   `getSource()` and confidence notes show the straight quotes.
