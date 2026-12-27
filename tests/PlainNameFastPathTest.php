@@ -182,6 +182,71 @@ class PlainNameFastPathTest extends TestCase
         $this->assertSame('Her Honour', (new Parser())->parse('Her Honour Jane Smith')->getSalutation());
     }
 
+    public function testBuiltinPlainNameIndexesMatchBothLanguageOrders(): void
+    {
+        foreach ([
+            [7 => new German()],
+            [3 => new English(), 8 => new German()],
+            [4 => new German(), 9 => new English()],
+            [new English()],
+            [new German(), new German()],
+            [new English(), new German(), new English()],
+        ] as $languages) {
+            foreach (['John Smith', 'Smith, John Paul', 'Frau Anna Schmidt', 'Fr John Smith',
+                'John von Schmidt', 'John and Jane Smith', 'Herr und Frau Schmidt', 'John Smith Junior',
+                'John Smith MD', 'John Van Smith', 'Anne “Annie” Smith'] as $input) {
+                $expected = (new class ($languages) extends Parser {})->parse($input);
+                // A fresh parser after warming the cache must keep the same reading.
+                for ($attempt = 0; $attempt < 2; ++$attempt) {
+                    $actual = (new Parser($languages))->parse($input);
+                    $this->assertSame(self::snapshot($expected), self::snapshot($actual), $input);
+                }
+            }
+        }
+    }
+
+    public function testCustomDictionariesDoNotShareThePlainNameIndex(): void
+    {
+        $german = new class extends German {
+            public bool $coach = false;
+
+            /**
+             * @return array<string, string>
+             */
+            #[\Override]
+            public function getSalutations(): array
+            {
+                return $this->coach ? ['coach' => 'Coach'] + parent::getSalutations() : parent::getSalutations();
+            }
+        };
+        $english = new class extends English {
+            public bool $coach = false;
+
+            /**
+             * @return array<string, string>
+             */
+            #[\Override]
+            public function getSalutations(): array
+            {
+                return $this->coach ? ['coach' => 'Coach'] + parent::getSalutations() : parent::getSalutations();
+            }
+        };
+
+        foreach ([[$german, new English()], [$english, new German()]] as [$plain, $other]) {
+            $custom = clone $plain;
+            $custom->coach = true;
+            foreach ([
+                [[$plain], [$custom]],
+                [[$other, $plain], [$other, $custom]],
+                [[$plain, $other], [$custom, $other]],
+            ] as [$before, $after]) {
+                $this->assertSame('', (new Parser($before))->parse('Coach John Smith')->getSalutation());
+                $this->assertSame('Coach', (new Parser($after))->parse('Coach John Smith')->getSalutation());
+                $this->assertSame('', (new Parser($before))->parse('Coach John Smith')->getSalutation());
+            }
+        }
+    }
+
     public function testConfigSetterRefreshesDictionaryWords(): void
     {
         $language = new class implements LanguageInterface {
