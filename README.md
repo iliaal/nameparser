@@ -77,7 +77,8 @@ cases.
   in the surname: `"Mr. de Vries"` and `"Dhr. van Dijk"` have no first name, while
   `"Mr. Van Truong"` keeps `Van`. `St.`, `Ó`, `Ní`, `Uí`, and `Mhic` stay in the
   surname whatever their case (`"DR ST JOHN"`). `"MR DE VRIES"` and `"Mr. De Vries"`
-  still give first name `De`.
+  still give first name `De`, and initials such as `S.T.` in `"DR. S.T. PATEL"` stay
+  the first name.
 - `Dame`, `Lady`, `Lord`, `Pastor`, `Professor`, `Reverend`, and `Rt Hon` are in
   the default dictionary, so `"Lord Ashcroft"` reads as a title plus surname.
   `Rt Hon` also matches its abbreviated and article-led forms

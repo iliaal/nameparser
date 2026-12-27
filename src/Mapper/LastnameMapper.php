@@ -32,6 +32,11 @@ class LastnameMapper extends AbstractMapper
     ];
 
     /**
+     * "S.T.", "S.T" and "Ó.", but not "St."; Text::key() drops the periods.
+     */
+    private const string DOTTED_INITIALS = '/\A(?:\p{L}\p{M}*\.)+(?:\p{L}\p{M}*)?\z/u';
+
+    /**
      * @param  array<int|string, string>  $prefixes
      */
     public function __construct(
@@ -306,10 +311,14 @@ class LastnameMapper extends AbstractMapper
 
     /**
      * Lowercase before a capitalized surname marks a particle; in uniform case
-     * only the surname-only keys do.
+     * only the surname-only keys do. Initials never do.
      */
     private function readsAsParticle(string $part, AbstractPart|string $surname): bool
     {
+        if (preg_match(self::DOTTED_INITIALS, $part) === 1) {
+            return false;
+        }
+
         if (isset(self::SURNAME_ONLY_PREFIXES[$this->getKey($part)])) {
             return true;
         }
