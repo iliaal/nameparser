@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-28
+
 ### Changed
 
 - Parsers configured with exactly one built-in English and one built-in German
@@ -454,7 +456,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `setWhitespace()` now trims the configured characters from the edges of the input.
 - `setMaxSalutationIndex()` larger than the token count no longer emits undefined-array-key warnings.
 
-[Unreleased]: https://github.com/iliaal/nameparser/compare/1.7.4...HEAD
+[Unreleased]: https://github.com/iliaal/nameparser/compare/1.8.0...HEAD
+[1.8.0]: https://github.com/iliaal/nameparser/compare/1.7.4...1.8.0
 [1.7.4]: https://github.com/iliaal/nameparser/compare/1.7.3...1.7.4
 [1.7.3]: https://github.com/iliaal/nameparser/compare/1.7.2...1.7.3
 [1.7.2]: https://github.com/iliaal/nameparser/compare/1.7.1...1.7.2
