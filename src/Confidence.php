@@ -334,7 +334,8 @@ class Confidence
         $nicknameMapper = new NicknameMapper($delimiters);
 
         $parts = $suffixMapper->map($nicknameMapper->map($suffixMapper->map($salutationMapper->map($tokens))));
-        $titleRunDecides = ($parts[0] ?? null) instanceof Salutation && self::absorbsDecidingTitle($parts);
+        $titleRunDecides = ($parts[0] ?? null) instanceof Nickname
+            || (($parts[0] ?? null) instanceof Salutation && self::absorbsDecidingTitle($parts));
         if (is_string($parts[0] ?? null) || ($parts[0] ?? null) instanceof Salutation) {
             unset($parts[0]);
         }

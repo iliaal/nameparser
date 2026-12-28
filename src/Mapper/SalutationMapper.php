@@ -195,6 +195,18 @@ class SalutationMapper extends AbstractMapper
             }
 
             [$part, $consumed] = $this->matchAt($parts, $input);
+            if (($part instanceof Salutation || $this->getKey($current) === self::LEADING_ARTICLE)
+                && $this->isMultiTokenNicknameInRange($parts, $input, $consumed, $nicknameParts, $hasSpanDelimiters)) {
+                if ($this->maxIndex <= 0) {
+                    break;
+                }
+
+                $mapped[] = $current;
+                $input++;
+                $scanned++;
+
+                continue;
+            }
 
             // Connectors require a title on both sides and do not consume the title budget.
             if (is_string($part)
@@ -206,6 +218,10 @@ class SalutationMapper extends AbstractMapper
                 [$rightTitle, $rightConsumed] = isset($parts[$next])
                     ? $this->matchAt($parts, $next)
                     : [null, 0];
+                if ($rightTitle instanceof Salutation
+                    && $this->isMultiTokenNicknameInRange($parts, $next, $rightConsumed, $nicknameParts, $hasSpanDelimiters)) {
+                    $rightTitle = null;
+                }
 
                 if ($rightTitle instanceof Salutation) {
                     $remainderState ??= $this->analyzeRemainder($parts, $next + $rightConsumed);
@@ -248,6 +264,36 @@ class SalutationMapper extends AbstractMapper
             array_merge($mapped, array_slice($parts, $input)),
             count($mapped),
         );
+    }
+
+    /**
+     * @param  PartArray  $parts
+     * @param  PartArray|null  $nicknameParts
+     */
+    private function isMultiTokenNicknameInRange(
+        array $parts,
+        int $start,
+        int $length,
+        ?array &$nicknameParts,
+        ?bool &$hasSpanDelimiters,
+    ): bool {
+        if (! $this->hasMatchedNicknameInRange($parts, $start, $length, $nicknameParts, $hasSpanDelimiters)) {
+            return false;
+        }
+
+        // Single wrapped titles like "(Dr.)" or "(Dr.);" keep their title reading,
+        // unless they are only part of a multi-word title such as "Rt (Hon) Smith".
+        if ($length === 1) {
+            $part = $parts[$start];
+            if (is_string($part)) {
+                $mapper = new NicknameMapper($this->nicknameDelimiters);
+                if (($mapper->map([$part])[0] ?? null) instanceof Nickname) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**
