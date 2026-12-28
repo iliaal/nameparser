@@ -18,6 +18,25 @@ use Iliaal\NameParser\Text;
 class LastnameMapper extends AbstractMapper
 {
     /**
+     * Particle keys that don't double as a given name, unlike "Van" or "Della".
+     */
+    private const array SURNAME_ONLY_PREFIXES = [
+        'mhic' => true,
+        'ní' => true,
+        "ni\u{0301}" => true,
+        'ó' => true,
+        "o\u{0301}" => true,
+        'st' => true,
+        'uí' => true,
+        "ui\u{0301}" => true,
+    ];
+
+    /**
+     * "S.T.", "S.T" and "Ó.", but not "St."; Text::key() drops the periods.
+     */
+    private const string DOTTED_INITIALS = '/\A(?:\p{L}\p{M}*\.)+(?:\p{L}\p{M}*)?\z/u';
+
+    /**
      * @param  array<int|string, string>  $prefixes
      */
     public function __construct(
@@ -243,8 +262,9 @@ class LastnameMapper extends AbstractMapper
     }
 
     /**
-     * Prefer a firstname over a lone prefix unless surname-only context or an
-     * adjacent prefix (ignoring nicknames) selects the surname interpretation.
+     * Prefer a firstname over a lone prefix unless surname-only context, an
+     * adjacent prefix (ignoring nicknames) or a title before a word that reads
+     * as a particle selects the surname interpretation.
      * This heuristic can absorb a given name such as Della in Della van Berg.
      *
      * @param  PartArray  $parts
@@ -283,7 +303,29 @@ class LastnameMapper extends AbstractMapper
             }
         }
 
-        return false;
+        // "Mr. de Vries" has no given name, but "Mr. Van Truong" does.
+        $title = $this->findFirstMapped(Salutation::class, $parts);
+
+        return $title !== false && $title < $index && $this->readsAsParticle($part, $parts[$next]);
+    }
+
+    /**
+     * Lowercase before a capitalized surname marks a particle; in uniform case
+     * only the surname-only keys do. Initials never do.
+     */
+    private function readsAsParticle(string $part, AbstractPart|string $surname): bool
+    {
+        if (preg_match(self::DOTTED_INITIALS, $part) === 1) {
+            return false;
+        }
+
+        if (isset(self::SURNAME_ONLY_PREFIXES[$this->getKey($part)])) {
+            return true;
+        }
+
+        $surname = $surname instanceof AbstractPart ? $surname->getValue() : $surname;
+
+        return Text::isLowerCase($part) && Text::isCased($surname) && ! Text::isLowerCase($surname);
     }
 
     protected function isPrefix(string $word): bool

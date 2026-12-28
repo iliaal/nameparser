@@ -112,7 +112,7 @@ class SurnamePrefixTest extends TestCase
     }
 
     /**
-     * A lone particle is indistinguishable from a given name such as Della.
+     * A capitalized lone particle is indistinguishable from a given name such as Della.
      */
     public function testSinglePrefixWordAfterSalutationStaysFirstname(): void
     {

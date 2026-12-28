@@ -99,6 +99,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   normalization: `Robert «“Bob”» Smith` gives nickname `Bob` with
   `«` / `»` configured, rather than retaining the curly quotes in the
   nickname. Standalone confidence uses the same reading.
+- After a title, `St.` or a lowercase particle before a capitalised one-word surname
+  is no longer the first name: `Mr. de Vries` gave first name `De` and last name
+  `Vries`, `Dr. St. John` gave `St.` and `John`. `Mr. Van Truong` keeps `Van`.
 
 ## [1.7.4] - 2026-12-23
 
