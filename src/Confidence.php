@@ -67,6 +67,10 @@ class Confidence
         if ($tokens !== null) {
             self::assertSuppliedTokenBudgets($tokens);
             self::assertOriginalTokenBudget($normalized, self::delimiters($nicknameDelimiters));
+        } else {
+            // Count the words as given; joining credentials makes fewer of them.
+            self::assertOriginalTokenBudget($normalized, self::delimiters($nicknameDelimiters));
+            $normalized = SuffixMapper::joinSpacedCredentials($normalized, $suffixes ?? English::SUFFIXES);
         }
 
         if (! $validUtf8) {

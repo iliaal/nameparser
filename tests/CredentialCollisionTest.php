@@ -83,9 +83,9 @@ class CredentialCollisionTest extends TestCase
 
             'comma unknown credential'            => ['Christina Nemec, LMHP', 'Christina', 'Nemec', 'LMHP'],
             'comma unknown credential, arbitrary' => ['John Smith, XYZ', 'John', 'Smith', 'XYZ'],
-            'comma unknown credential, salutation' => ['Mrs. Natalie Sutton, RDH', 'Natalie', 'Sutton', 'RDH'],
+            'comma unknown credential, salutation' => ['Mrs. Natalie Sutton, CPHT', 'Natalie', 'Sutton', 'CPHT'],
             'comma unknown then known credential' => ['Sharonda Yates, MOT, OTR/L', 'Sharonda', 'Yates', 'MOT OTR/L'],
-            'comma unknown credential, middle name' => ['Scott Kay Andersen, LCPC', 'Scott', 'Andersen', 'LCPC'],
+            'comma unknown credential, middle name' => ['Scott Kay Andersen, LADC', 'Scott', 'Andersen', 'LADC'],
             'comma spaced credential remainder'   => ['Lori Shelley, PHARM D', 'Lori', 'Shelley', 'PHARM D'],
             'comma credential with registration'  => ['Leon Ellerb, OTA/L 2838', 'Leon', 'Ellerb', 'OTA/L 2838'],
             'comma unknown credential, particle surname' => ['Jan de Vries, LMHP', 'Jan', 'de Vries', 'LMHP'],

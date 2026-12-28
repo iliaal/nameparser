@@ -74,6 +74,21 @@ class SuffixMapper extends AbstractMapper
     private const string JOIN_BYTES = "/-\xE2";
 
     /**
+     * Larger suffix dictionaries, or ones with longer strings, are not cached.
+     */
+    private const int MAX_CACHED_SUFFIXES = 4096;
+
+    private const int MAX_CACHED_SUFFIX_BYTES = 64;
+
+    /**
+     * A copy of the last configured suffix dictionary joinSpacedCredentials() saw,
+     * and its two-word credentials: first word, second word, and a pattern for the pair.
+     *
+     * @var array{array<int|string, string>, array<string, array<string, string>>}|null
+     */
+    private static ?array $spacedCredentials = null;
+
+    /**
      * @var array<string, string>
      */
     private array $spanDelimiters;
@@ -361,6 +376,145 @@ class SuffixMapper extends AbstractMapper
         }
 
         return true;
+    }
+
+    /**
+     * Rewrites "Ph. D." to "Ph.D.", so a two-word abbreviation written with a
+     * space is one token, as it is without one. Only dictionary credentials whose
+     * rendered form shows two words, at least one of them longer than a letter,
+     * qualify: PhD, RPh and LAc, but not MD, since "M. D." may be initials. A
+     * word needs its period unless it is all consonants: "Ph" is no name, but the
+     * "Ed" of a configured EdD is. The first word of the text is never rewritten,
+     * and only credentials may follow the pair in its comma segment: in
+     * "John PH D Smith" the letters are initials.
+     *
+     * @internal Shared by Parser and Confidence.
+     *
+     * @param  array<int|string, string>  $suffixes
+     */
+    public static function joinSpacedCredentials(string $text, array $suffixes): string
+    {
+        // Skip names in which no word but the first could start one.
+        if (preg_match('/[ ,](?:[^ ,]*\.|[^ ,aeiouy]+) /i', $text) !== 1) {
+            return $text;
+        }
+
+        $pairs = self::spacedCredentials($suffixes);
+        if ($pairs === []) {
+            return $text;
+        }
+
+        $tokens = explode(' ', $text);
+        $endsSegment = true;
+
+        // Work backwards: in "R. Ph. D." the "Ph." belongs to the credential after it.
+        for ($i = count($tokens) - 2; $i >= 0; $i--) {
+            $comma = strrpos($tokens[$i], ',');
+            if ($i === 0 && $comma === false) {
+                break;
+            }
+
+            // Whether only credentials follow the next word in its segment.
+            $next = $tokens[$i + 1];
+            $endsSegment = $endsSegment || str_contains($next, ',');
+            if (! $endsSegment) {
+                continue;
+            }
+
+            // Punctuation after the credential stays where it is.
+            $first = $comma === false ? $tokens[$i] : substr($tokens[$i], $comma + 1);
+            $second = substr($next, 0, strcspn($next, ',;:'));
+            $pattern = $pairs[Text::key($first)][Text::key($second)] ?? null;
+            if ($pattern !== null
+                && preg_match($pattern, $first . ' ' . $second) === 1
+                && self::isCredential($first . $second, $suffixes)) {
+                $tokens[$i] .= $next;
+                unset($tokens[$i + 1]);
+
+                continue;
+            }
+
+            $endsSegment = self::isCredential(substr($next, 0, strcspn($next, ',')), $suffixes);
+        }
+
+        return implode(' ', $tokens);
+    }
+
+    /**
+     * Whether the dictionary reads the word as a credential in any position;
+     * an ambiguous one such as "Do" needs its credential casing.
+     *
+     * @param  array<int|string, string>  $suffixes
+     */
+    private static function isCredential(string $word, array $suffixes): bool
+    {
+        $key = Text::key($word);
+        if (! array_key_exists($key, $suffixes)) {
+            return self::isJoinedCredential($word, $suffixes);
+        }
+
+        return ! isset(self::AMBIGUOUS_KEYS[$key]) || Text::matchesCredentialCase($word, $suffixes[$key]);
+    }
+
+    /**
+     * @param  array<int|string, string>  $suffixes
+     * @return array<string, array<string, string>>
+     */
+    private static function spacedCredentials(array $suffixes): array
+    {
+        static $english = null;
+        if ($suffixes === English::SUFFIXES) {
+            return $english ??= self::buildSpacedCredentials(English::SUFFIXES);
+        }
+
+        if (self::$spacedCredentials !== null && self::$spacedCredentials[0] === $suffixes) {
+            return self::$spacedCredentials[1];
+        }
+
+        $pairs = self::buildSpacedCredentials($suffixes);
+        if (count($suffixes) > self::MAX_CACHED_SUFFIXES) {
+            return $pairs;
+        }
+
+        // Copy by value so a reference inside the caller's table cannot change the cached one.
+        $copy = [];
+        foreach ($suffixes as $key => $rendered) {
+            if (strlen((string) $key) > self::MAX_CACHED_SUFFIX_BYTES || strlen($rendered) > self::MAX_CACHED_SUFFIX_BYTES) {
+                return $pairs;
+            }
+
+            $copy[$key] = $rendered;
+        }
+
+        self::$spacedCredentials = [$copy, $pairs];
+
+        return $pairs;
+    }
+
+    /**
+     * @param  array<int|string, string>  $suffixes
+     * @return array<string, array<string, string>>
+     */
+    private static function buildSpacedCredentials(array $suffixes): array
+    {
+        $pairs = [];
+        foreach ($suffixes as $key => $rendered) {
+            if (mb_strlen($rendered, 'UTF-8') < 3
+                || Text::key($rendered) !== (string) $key
+                || preg_match('/\A(\p{Lu}\p{Ll}*)(\p{Lu}\p{Ll}*)\z/u', $rendered, $words) !== 1) {
+                continue;
+            }
+
+            $pattern = [];
+            foreach ([$words[1], $words[2]] as $word) {
+                $optional = preg_match('/\A[b-df-hj-np-tv-xz]+\z/i', $word) === 1;
+                $pattern[] = $word . ($optional ? '\.?' : '\.');
+            }
+
+            $pairs[Text::key($words[1])][Text::key($words[2])] = '/\A' . implode(' ', $pattern) . '\z/iu';
+        }
+
+        return $pairs;
     }
 
     /**
