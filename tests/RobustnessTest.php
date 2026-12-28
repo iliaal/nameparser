@@ -134,10 +134,10 @@ class RobustnessTest extends TestCase
         $name = (new Parser())->parse("Gerard 't Hooft");
 
         $this->assertSame('Gerard', $name->getFirstname());
-        $this->assertSame('Hooft', $name->getLastname());
+        $this->assertSame("'t Hooft", $name->getLastname());
         $this->assertSame('', $name->getNickname());
         $this->assertSame('', $name->getInitials());
-        $this->assertSame("'T", $name->getMiddlename());
+        $this->assertSame('', $name->getMiddlename());
     }
 
     public function testSymmetricQuoteNicknameStillExtracted(): void
@@ -713,14 +713,14 @@ class RobustnessTest extends TestCase
         $name = (new Parser())->parse("'t Hooft, Gerard 'Genius'");
 
         $this->assertSame('Gerard', $name->getFirstname());
-        $this->assertSame("'T Hooft", $name->getLastname());
+        $this->assertSame("'t Hooft", $name->getLastname());
         $this->assertSame('Genius', $name->getNickname());
 
         $spaceForm = (new Parser())->parse("Gerard 't Hooft 'Genius'");
 
         $this->assertSame('Gerard', $spaceForm->getFirstname());
-        $this->assertSame('Hooft', $spaceForm->getLastname());
-        $this->assertSame("'T", $spaceForm->getMiddlename());
+        $this->assertSame("'t Hooft", $spaceForm->getLastname());
+        $this->assertSame('', $spaceForm->getMiddlename());
         $this->assertSame('Genius', $spaceForm->getNickname());
     }
 

@@ -7,6 +7,7 @@ use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\Lastname;
 use Iliaal\NameParser\Part\Middlename;
 use Iliaal\NameParser\Part\MiddlenamePrefix;
+use Iliaal\NameParser\Text;
 
 /**
  * @phpstan-import-type PartArray from AbstractMapper
@@ -80,9 +81,9 @@ class MiddlenameMapper extends AbstractMapper
      */
     private function makeMiddlename(string $part): Middlename
     {
-        $key = $this->getKey($part);
+        $key = Text::particleKey($part, $this->prefixes, $this->getKey($part));
 
-        if (array_key_exists($key, $this->prefixes)) {
+        if ($key !== null) {
             return new MiddlenamePrefix($part, $this->prefixes[$key]);
         }
 

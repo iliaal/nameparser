@@ -32,6 +32,16 @@ class LastnameMapper extends AbstractMapper
     ];
 
     /**
+     * Words that are particles only before "'t", as in "in 't Veld".
+     */
+    private const array PREPOSITIONS_BEFORE_ARTICLE = [
+        'aan' => true,
+        'in' => true,
+        'op' => true,
+        'uit' => true,
+    ];
+
+    /**
      * "S.T.", "S.T" and "Ó.", but not "St."; Text::key() drops the periods.
      */
     private const string DOTTED_INITIALS = '/\A(?:\p{L}\p{M}*\.)+(?:\p{L}\p{M}*)?\z/u';
@@ -137,7 +147,15 @@ class LastnameMapper extends AbstractMapper
         }
 
         if ($this->isApplicablePrefix($parts, $k)) {
-            return new LastnamePrefix($part, $this->prefixes[$this->getKey($part)]);
+            return new LastnamePrefix($part, $this->prefixes[$this->particleKey($part) ?? $this->getKey($part)]);
+        }
+
+        $key = $this->getKey($part);
+        if (isset(self::PREPOSITIONS_BEFORE_ARTICLE[$key])) {
+            $next = $parts[$this->skipNicknameParts($parts, $k + 1)];
+            if ($next instanceof LastnamePrefix && $this->particleKey($next->getValue()) === "'t") {
+                return new LastnamePrefix($part, $key);
+            }
         }
 
         if ($this->isCombinedWithPrefix($part)) {
@@ -283,8 +301,8 @@ class LastnameMapper extends AbstractMapper
             return true;
         }
 
-        // The comma already identifies this segment as surname-only.
-        if ($this->surnameOnly) {
+        // The comma already identifies this segment as surname-only, and "'t" is never a given name.
+        if ($this->surnameOnly || in_array($this->particleKey($part), ["'t", "van't"], true)) {
             return true;
         }
 
@@ -330,7 +348,12 @@ class LastnameMapper extends AbstractMapper
 
     protected function isPrefix(string $word): bool
     {
-        return array_key_exists($this->getKey($word), $this->prefixes);
+        return $this->particleKey($word) !== null;
+    }
+
+    private function particleKey(string $word): ?string
+    {
+        return Text::particleKey($word, $this->prefixes, $this->getKey($word));
     }
 
     /**

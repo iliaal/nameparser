@@ -235,6 +235,30 @@ final class Text
         return mb_strtolower($key, 'UTF-8');
     }
 
+    /**
+     * The dictionary key of a surname particle, or null for any other word.
+     * key() trims the apostrophe of the Dutch "'t", so that form is looked up
+     * with it, and a curly one counts as straight.
+     *
+     * @param  array<int|string, string>  $particles
+     * @param  string|null  $key  a mapper's own key for the word, if it has one
+     */
+    public static function particleKey(string $word, array $particles, ?string $key = null): ?string
+    {
+        $key ??= self::key($word);
+        if (array_key_exists($key, $particles)) {
+            return $key;
+        }
+
+        if (preg_match('/\A(van)?[\'\x{2018}\x{2019}]t\z/iu', $word, $matches) !== 1) {
+            return null;
+        }
+
+        $key = strtolower($matches[1] ?? '') . "'t";
+
+        return array_key_exists($key, $particles) ? $key : null;
+    }
+
     public static function letters(string $word): string
     {
         return preg_replace('/[^\p{L}\p{M}]/u', '', $word) ?? '';

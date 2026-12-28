@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Dutch `'t` stays in the surname, also as `van 't`, `van't`, `in 't`, `op 't`,
+  `aan 't` and `uit 't`: `Jan van 't Hoff` gave last name `Hoff` and middle name
+  `van 'T`, and `J.H. van 't Hoff` gave first name `Van`.
+- `'t Hooft, Gerard` renders last name `'t Hooft` instead of `'T Hooft`. A curly
+  apostrophe in this particle renders straight.
+
 ## [1.8.0] - 2026-12-28
 
 ### Changed
