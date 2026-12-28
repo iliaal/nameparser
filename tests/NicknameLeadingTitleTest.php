@@ -94,6 +94,49 @@ class NicknameLeadingTitleTest extends TestCase
         self::assertSame('Smith', $name->getLastname());
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function nestedWrappedTitles(): array
+    {
+        return [
+            'parentheses' => ['John (Bob (Dr.) Jones) Smith', 'Bob (Dr.) Jones'],
+            'quoted outer span' => ['John "Bob (Dr.) Jones" Smith', 'Bob (Dr.) Jones'],
+            'quoted inner title' => ['John (Bob "Dr." Jones) Smith', 'Bob Dr. Jones'],
+        ];
+    }
+
+    #[DataProvider('nestedWrappedTitles')]
+    public function testWrappedTitleInsideLargerNicknameRemainsNickname(string $input, string $nickname): void
+    {
+        $name = (new Parser())->setMaxSalutationIndex(10)->parse($input);
+
+        self::assertSame('', $name->getSalutation());
+        self::assertSame($nickname, $name->getNickname());
+        self::assertSame('John', $name->getFirstname());
+        self::assertSame('Smith', $name->getLastname());
+    }
+
+    public function testAdjacentStandaloneNicknameDoesNotShieldWrappedTitle(): void
+    {
+        $name = (new Parser())->setMaxSalutationIndex(10)->parse('John (Bob) (Dr.) Smith');
+
+        self::assertSame('Dr.', $name->getSalutation());
+        self::assertSame('Bob', $name->getNickname());
+        self::assertSame('John', $name->getFirstname());
+        self::assertSame('Smith', $name->getLastname());
+    }
+
+    public function testRepeatedWrappedTitleKeepsItsOuterNicknameContext(): void
+    {
+        $name = (new Parser())->setMaxSalutationIndex(10)->parse('(Dr.) John (Bob (Dr.) Jones) Smith');
+
+        self::assertSame('Dr.', $name->getSalutation());
+        self::assertSame('Bob (Dr.) Jones', $name->getNickname());
+        self::assertSame('John', $name->getFirstname());
+        self::assertSame('Smith', $name->getLastname());
+    }
+
     public function testSingleWrappedTitleAndUnclosedOpenerKeepTheirReading(): void
     {
         foreach (['(Dr.) John Smith', '(Dr.); John Smith', '(Dr. John Smith'] as $input) {

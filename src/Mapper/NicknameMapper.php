@@ -101,6 +101,30 @@ class NicknameMapper extends AbstractMapper
      */
     public function mapKeepingTokenIndexes(array $parts): array
     {
+        return $this->mapParts($parts);
+    }
+
+    /**
+     * @internal For SalutationMapper's distinction between standalone and nested wrapped titles.
+     *
+     * @param  PartArray  $parts
+     * @return array{parts: PartArray, multiToken: array<int, true>}
+     */
+    public function mapWithSpanCoverage(array $parts): array
+    {
+        $multiTokenParts = [];
+        $mapped = $this->mapParts($parts, $multiTokenParts, true);
+
+        return ['parts' => $mapped, 'multiToken' => $multiTokenParts];
+    }
+
+    /**
+     * @param  PartArray  $parts
+     * @param  array<int, true>  $multiTokenParts
+     * @return PartArray
+     */
+    private function mapParts(array $parts, array &$multiTokenParts = [], bool $trackMultiTokenParts = false): array
+    {
         $parts = $this->normalizeParts($parts);
 
         if ($this->regexp === '') {
@@ -126,6 +150,9 @@ class NicknameMapper extends AbstractMapper
         /** @var list<int> $strayDrops lone symmetric-quote tokens to remove */
         $strayDrops = [];
 
+        /** @var array<string, string> $standaloneNicknames */
+        $standaloneNicknames = [];
+
         $openerBytes = $this->openerBytes();
 
         foreach ($parts as $k => $part) {
@@ -133,6 +160,14 @@ class NicknameMapper extends AbstractMapper
                 continue;
             }
 
+            if ($delimiterStack === [] && isset($standaloneNicknames[$part])) {
+                $parts[$k] = new Nickname($standaloneNicknames[$part]);
+
+                continue;
+            }
+
+            $originalPart = $part;
+            $singleTokenSpan = false;
             $isEncapsulated = $delimiterStack !== [];
 
             if (! $isEncapsulated && $openerBytes !== '' && strpbrk($part, $openerBytes) === false) {
@@ -199,6 +234,12 @@ class NicknameMapper extends AbstractMapper
 
                     $outerCloserLength = mb_strlen($closed[0]['close'], 'UTF-8');
                     $part = mb_substr($part, 0, -$outerCloserLength, 'UTF-8');
+                    $singleTokenSpan = count($pending) === 1;
+                    if ($trackMultiTokenParts && count($pending) > 1) {
+                        foreach ($pending as $index => $_) {
+                            $multiTokenParts[$index] = true;
+                        }
+                    }
                     $pending = [];
                 }
             }
@@ -210,6 +251,10 @@ class NicknameMapper extends AbstractMapper
                 $emptyKeys[$k] = true;
 
                 continue;
+            }
+
+            if ($singleTokenSpan && count($standaloneNicknames) < 1024) {
+                $standaloneNicknames[$originalPart] = $value;
             }
 
             $parts[$k] = new Nickname($value);

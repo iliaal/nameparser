@@ -39,7 +39,7 @@ class SalutationMapper extends AbstractMapper
      */
     private array $spanDelimiters;
 
-    private string $spanDelimiterBytes;
+    private string $spanCloserBytes;
 
     /**
      * Name collisions attested in NPI data include Lord, Master, and Hon;
@@ -96,10 +96,7 @@ class SalutationMapper extends AbstractMapper
     ) {
         $this->connectors = $connectors === [] ? self::DEFAULT_CONNECTORS : $connectors;
         $this->spanDelimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
-        $this->spanDelimiterBytes = implode('', array_merge(
-            array_keys($this->spanDelimiters),
-            array_values($this->spanDelimiters),
-        ));
+        $this->spanCloserBytes = implode('', $this->spanDelimiters);
 
         if (self::$multiWordCache !== null && $salutations === self::$multiWordCache[0]) {
             [, $this->multiWord, $this->multiWordStarts, $this->multiWordByFirst] = self::$multiWordCache;
@@ -196,6 +193,8 @@ class SalutationMapper extends AbstractMapper
 
             [$part, $consumed] = $this->matchAt($parts, $input);
             if (($part instanceof Salutation || $this->getKey($current) === self::LEADING_ARTICLE)
+                && $hasSpanDelimiters !== false
+                && ($consumed > 1 || $nicknameParts === null || $nicknameParts['multiToken'] !== [])
                 && $this->isMultiTokenNicknameInRange($parts, $input, $consumed, $nicknameParts, $hasSpanDelimiters)) {
                 if ($this->maxIndex <= 0) {
                     break;
@@ -213,12 +212,15 @@ class SalutationMapper extends AbstractMapper
                 && isset($this->connectors[$this->getKey($part)])
                 && $mapped !== []
                 && end($mapped) instanceof Salutation
-                && ! $this->hasMatchedNicknameInRange($parts, $input, $consumed, $nicknameParts, $hasSpanDelimiters)) {
+                && ($hasSpanDelimiters === false
+                    || ! $this->hasMatchedNicknameInRange($parts, $input, $consumed, $nicknameParts, $hasSpanDelimiters))) {
                 $next = $input + $consumed;
                 [$rightTitle, $rightConsumed] = isset($parts[$next])
                     ? $this->matchAt($parts, $next)
                     : [null, 0];
                 if ($rightTitle instanceof Salutation
+                    && $hasSpanDelimiters !== false
+                    && ($rightConsumed > 1 || $nicknameParts === null || $nicknameParts['multiToken'] !== [])
                     && $this->isMultiTokenNicknameInRange($parts, $next, $rightConsumed, $nicknameParts, $hasSpanDelimiters)) {
                     $rightTitle = null;
                 }
@@ -268,7 +270,8 @@ class SalutationMapper extends AbstractMapper
 
     /**
      * @param  PartArray  $parts
-     * @param  PartArray|null  $nicknameParts
+     * @param  array{parts: PartArray, multiToken: array<int, true>}|null  $nicknameParts
+     * @param-out bool $hasSpanDelimiters
      */
     private function isMultiTokenNicknameInRange(
         array $parts,
@@ -281,24 +284,15 @@ class SalutationMapper extends AbstractMapper
             return false;
         }
 
-        // Single wrapped titles like "(Dr.)" or "(Dr.);" keep their title reading,
-        // unless they are only part of a multi-word title such as "Rt (Hon) Smith".
-        if ($length === 1) {
-            $part = $parts[$start];
-            if (is_string($part)) {
-                $mapper = new NicknameMapper($this->nicknameDelimiters);
-                if (($mapper->map([$part])[0] ?? null) instanceof Nickname) {
-                    return false;
-                }
-            }
-        }
-
-        return true;
+        // Standalone wrapped titles keep their title reading. A nested wrapper
+        // still belongs to its outer span, as in "(Bob (Dr.) Jones)".
+        return $length > 1 || isset($nicknameParts['multiToken'][$start]);
     }
 
     /**
      * @param  PartArray  $parts
-     * @param  PartArray|null  $nicknameParts
+     * @param  array{parts: PartArray, multiToken: array<int, true>}|null  $nicknameParts
+     * @param-out bool $hasSpanDelimiters
      */
     private function hasMatchedNicknameInRange(
         array $parts,
@@ -307,14 +301,16 @@ class SalutationMapper extends AbstractMapper
         ?array &$nicknameParts,
         ?bool &$hasSpanDelimiters,
     ): bool {
-        if ($this->spanDelimiters === [] || $this->spanDelimiterBytes === '') {
+        if ($this->spanDelimiters === [] || $this->spanCloserBytes === '') {
+            $hasSpanDelimiters = false;
+
             return false;
         }
 
         if ($hasSpanDelimiters === null) {
             $hasSpanDelimiters = false;
             foreach ($parts as $item) {
-                if (is_string($item) && strpbrk($item, $this->spanDelimiterBytes) !== false) {
+                if (is_string($item) && strpbrk($item, $this->spanCloserBytes) !== false) {
                     $hasSpanDelimiters = true;
 
                     break;
@@ -326,10 +322,10 @@ class SalutationMapper extends AbstractMapper
             return false;
         }
 
-        $nicknameParts ??= (new NicknameMapper($this->nicknameDelimiters))->mapKeepingTokenIndexes($parts);
+        $nicknameParts ??= (new NicknameMapper($this->nicknameDelimiters))->mapWithSpanCoverage($parts);
 
         for ($offset = 0; $offset < $length; $offset++) {
-            if (($nicknameParts[$start + $offset] ?? null) instanceof Nickname) {
+            if (($nicknameParts['parts'][$start + $offset] ?? null) instanceof Nickname) {
                 return true;
             }
         }
@@ -368,6 +364,7 @@ class SalutationMapper extends AbstractMapper
 
             $isConnector = isset($this->connectors[$this->getKey($part)]);
             if (($isConnector || $afterConnector)
+                && $hasSpanDelimiters !== false
                 && $this->hasMatchedNicknameInRange($parts, $index, 1, $nicknameParts, $hasSpanDelimiters)) {
                 continue;
             }
@@ -387,6 +384,7 @@ class SalutationMapper extends AbstractMapper
                 ? $this->getUnattributedTitleLength($parts, $index)
                 : 0;
             if ($titleLength > 0
+                && $hasSpanDelimiters !== false
                 && $this->hasMatchedNicknameInRange($parts, $index, $titleLength, $nicknameParts, $hasSpanDelimiters)) {
                 $titleLength = 0;
             }

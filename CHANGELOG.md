@@ -62,7 +62,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   content instead of splitting the nickname: `(Dr. Bob) Smith` gives nickname
   `Dr. Bob`, `Rt (Hon Bob) Smith` keeps `Hon Bob`, and `setMaxSalutationIndex()`
   skips titles inside nicknames while still matching later titles. Single
-  wrapped titles such as `(Dr.)` and `(Dr.);` keep their salutation reading,
+  wrapped titles such as `(Dr.)` and `(Dr.);` keep their salutation reading
+  only outside larger nicknames. For example, `John (Bob (Dr.) Jones) Smith`
+  keeps nickname `Bob (Dr.) Jones` even with `setMaxSalutationIndex(10)`,
   and `Confidence::assess()` no longer flags colliding titles inside matched
   nicknames.
 - The surname prefix `St` or `St.` renders as `St.` instead of `st.`: `Mary St. John`
