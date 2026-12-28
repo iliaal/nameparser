@@ -54,6 +54,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Connectors and following titles inside matched nicknames are preserved
+  instead of being dropped or folded into salutations: `John (Rock and Roll) Smith`
+  keeps `Rock And Roll`, `John (and) Smith` keeps `And`, and `Mr. (and Dr. Bob) Smith`
+  gives salutation `Mr.` and nickname `And Dr. Bob`.
+- Titles and leading articles inside matched multi-word nicknames stay nickname
+  content instead of splitting the nickname: `(Dr. Bob) Smith` gives nickname
+  `Dr. Bob`, `Rt (Hon Bob) Smith` keeps `Hon Bob`, and `setMaxSalutationIndex()`
+  skips titles inside nicknames while still matching later titles. Single
+  wrapped titles such as `(Dr.)` and `(Dr.);` keep their salutation reading,
+  and `Confidence::assess()` no longer flags colliding titles inside matched
+  nicknames.
 - The surname prefix `St` or `St.` renders as `St.` instead of `st.`: `Mary St. John`
   and `MARY ST JOHN` give last name `St. John`, not `st. John`. The same applies
   inside a middle name, as in `Smith, Mary St. Clair`.
