@@ -6,6 +6,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- In names without a structural comma, spaced credential normalization keeps
+  the words inside name-led matched multi-word nicknames, even before a comma inside
+  the nickname: `John (Bob Ph. D., MD) Smith` retains `Ph. D.`. Credentials
+  outside the nickname still join. Both parser and standalone confidence use
+  the configured delimiters, decide once per matched outer span (including
+  nested wrappers), and leave spans consumed by the suffix scan unchanged.
+  Credential-led and structural comma-tail readings still use the old joins.
+
 ## [1.8.0] - 2026-12-28
 
 ### Changed
