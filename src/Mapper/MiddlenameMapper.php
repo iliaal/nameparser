@@ -88,7 +88,7 @@ class MiddlenameMapper extends AbstractMapper
             return new MiddlenamePrefix($part, $this->prefixes[$key]);
         }
 
-        if (isset(Text::PREPOSITIONS_BEFORE_ARTICLE[$ownKey])
+        if (Text::isPrepositionBeforeArticle($part, null, $ownKey)
             && is_string($next)
             && Text::particleKey($next, $this->prefixes) === "'t") {
             return new MiddlenamePrefix($part, $ownKey);

@@ -31,7 +31,7 @@ final class Text
     /**
      * Words that are particles only before "'t", as in "in 't Veld".
      */
-    public const array PREPOSITIONS_BEFORE_ARTICLE = [
+    private const array PREPOSITIONS_BEFORE_ARTICLE = [
         'aan' => true,
         'in' => true,
         'op' => true,
@@ -267,6 +267,20 @@ final class Text
         $key = strtolower($matches[1] ?? '') . "'t";
 
         return array_key_exists($key, $particles) ? $key : null;
+    }
+
+    /**
+     * Whether a word that "'t" follows is a particle, as in "in 't Veld".
+     * "I.N. 't Veld" and "AAN 't Goor" have initials; "AAN 'T GOOR" has none.
+     *
+     * @param  string|null  $surname  the word after "'t", if there is one
+     * @param  string|null  $key  a mapper's own key for the word, if it has one
+     */
+    public static function isPrepositionBeforeArticle(string $word, ?string $surname, ?string $key = null): bool
+    {
+        return isset(self::PREPOSITIONS_BEFORE_ARTICLE[$key ?? self::key($word)])
+            && ! str_contains($word, '.')
+            && ($surname === null || ! self::isUpperCase($word) || self::isUpperCase($surname));
     }
 
     public static function letters(string $word): string

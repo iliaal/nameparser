@@ -136,14 +136,21 @@ class LastnameMapper extends AbstractMapper
             return null;
         }
 
+        // "V.A.N. 't Hoff" has initials, although key() reads them as "van".
+        if (preg_match(self::DOTTED_INITIALS, $part) === 1 && $this->isBeforeArticle($parts, $k)) {
+            return null;
+        }
+
         if ($this->isApplicablePrefix($parts, $k)) {
             return new LastnamePrefix($part, $this->prefixes[$this->particleKey($part) ?? $this->getKey($part)]);
         }
 
-        $key = $this->getKey($part);
-        if (isset(Text::PREPOSITIONS_BEFORE_ARTICLE[$key])) {
-            $next = $parts[$this->skipNicknameParts($parts, $k + 1)];
-            if ($next instanceof LastnamePrefix && $this->particleKey($next->getValue()) === "'t") {
+        $article = $this->skipNicknameParts($parts, $k + 1);
+        $next = $parts[$article];
+        if ($next instanceof LastnamePrefix && $this->particleKey($next->getValue()) === "'t") {
+            $key = $this->getKey($part);
+            $surname = $parts[$this->skipNicknameParts($parts, $article + 1)];
+            if (Text::isPrepositionBeforeArticle($part, $surname instanceof AbstractPart ? $surname->getValue() : $surname, $key)) {
                 return new LastnamePrefix($part, $key);
             }
         }
@@ -153,6 +160,22 @@ class LastnameMapper extends AbstractMapper
         }
 
         return null;
+    }
+
+    /**
+     * Whether "'t" or "van't" is among the particles that follow.
+     *
+     * @param  PartArray  $parts
+     */
+    private function isBeforeArticle(array $parts, int $k): bool
+    {
+        while (($next = $parts[$k = $this->skipNicknameParts($parts, $k + 1)]) instanceof LastnamePrefix) {
+            if (in_array($this->particleKey($next->getValue()), ["'t", "van't"], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isCombinedWithPrefix(string $part): bool

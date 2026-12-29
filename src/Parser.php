@@ -704,8 +704,8 @@ class Parser
             }
 
             $prefixes = $this->getPrefixes();
-            $key = Text::key($part->getValue());
-            if (array_key_exists($key, $prefixes)) {
+            $key = Text::particleKey($part->getValue(), $prefixes);
+            if ($key !== null && ! in_array($key, ["'t", "van't"], true)) {
                 return true;
             }
 
@@ -714,11 +714,10 @@ class Parser
                 return false;
             }
 
-            if (isset(Text::PREPOSITIONS_BEFORE_ARTICLE[$key])) {
-                return isset($words[1]) && Text::particleKey($words[1]->getValue(), $prefixes) === "'t";
-            }
-
-            return Text::particleKey($part->getValue(), $prefixes) !== null;
+            return $key !== null
+                || isset($words[2])
+                && Text::particleKey($words[1]->getValue(), $prefixes) === "'t"
+                && Text::isPrepositionBeforeArticle($part->getValue(), $words[2]->getValue());
         }
 
         return false;

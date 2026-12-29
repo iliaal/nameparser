@@ -104,6 +104,42 @@ class DutchArticleSurnameTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, string, string}>
+     */
+    public static function spelledOutInitialsProvider(): array
+    {
+        return [
+            // input, first, middle, last
+            'in, uppercase'       => ["I.N. 'T VELD", 'I.N.', '', "'t Veld"],
+            'in, lowercase'       => ["i.n. \u{2019}t veld", 'I.N.', '', "'t Veld"],
+            'aan'                 => ["A.A.N. 't Goor", 'A.A.N.', '', "'t Goor"],
+            'aan as middle name'  => ["Jan A.A.N. 't Goor", 'Jan', 'A.A.N.', "'t Goor"],
+            'aan after comma'     => ["Goor, Sophie A.A.N. 't", 'Sophie', "A.A.N. 't", 'Goor'],
+            'aan, no periods'     => ["AAN 't Goor", 'Aan', '', "'t Goor"],
+            'uit, with nickname'  => ["UIT (Bob) 't Broek", 'Uit', '', "'t Broek"],
+            'aan, nickname after' => ["AAN 't (BOB) Goor", 'Aan', '', "'t Goor"],
+            'one period'          => ["In. 't Veld", 'In.', '', "'t Veld"],
+            'van'                 => ["V.A.N. 't Hoff", 'V.A.N.', '', "'t Hoff"],
+            'van, with nickname'  => ["V.A.N. (Bob) 't Hoff", 'V.A.N.', '', "'t Hoff"],
+            "van before van 't"   => ["V.A.N. van 't Hoff", 'V.A.N.', '', "van 't Hoff"],
+            "den before van't"    => ["D.E.N. van't Hoff", 'D.E.N.', '', "van't Hoff"],
+            'st, uppercase'       => ["S.T. 'T HOOFT", 'S.T.', '', "'t Hooft"],
+            'uppercase surname'   => ["AAN 'T GOOR", '', '', "aan 't Goor"],
+            'uppercase, comma'    => ["GOOR, SOPHIE AAN 'T", 'Sophie', "aan 't", 'Goor'],
+            'title case'          => ["Aan 't Goor", '', '', "aan 't Goor"],
+            'without the article' => ['V.A.N. de Berg', '', '', 'van de Berg'],
+        ];
+    }
+
+    #[DataProvider('spelledOutInitialsProvider')]
+    public function testInitialsThatSpellAParticle(string $input, string $first, string $middle, string $last): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertSame([$first, $middle, $last], [$name->getFirstname(), $name->getMiddlename(), $name->getLastname()]);
+    }
+
+    /**
      * @return array<string, array{string, string, string, string, string}>
      */
     public static function unknownCredentialProvider(): array
@@ -122,6 +158,13 @@ class DutchArticleSurnameTest extends TestCase
             'initial, van'         => ['J. van Horn Smith, FACS', 'Facs', '', 'J. van Horn Smith', ''],
             'initial, article'     => ["J. 't Hooft Smith, FACS", "'T", 'J.', 'Smith', 'FACS'],
             'initial, in'          => ["J. in 't Veld Smith, FACS", 'In', 'J.', 'Smith', 'FACS'],
+            "initial, van't"       => ["J. van't Hoff Smith, FACS", "Van'T", 'J.', 'Smith', 'FACS'],
+            "initial, van\u{2019}t"  => ["J. van\u{2019}t Hoff Smith, FACS", "Van\u{2019}T", 'J.', 'Smith', 'FACS'],
+            "van't"                => ["Van't Hoff Smith, FACS", 'Facs', '', "van't Hoff Smith", ''],
+            'dotted aan'           => ["A.A.N. 't Goor, FACS", 'A.A.N.', '', "'t Goor", 'FACS'],
+            'dotted aan, two'      => ["A.A.N. 't Goor Smith, FACS", 'A.A.N.', '', 'Smith', 'FACS'],
+            'uppercase aan'        => ["AAN 't Goor Smith, FACS", 'Aan', '', 'Smith', 'FACS'],
+            'title-case aan'       => ["Aan 't Goor Smith, FACS", 'Facs', '', "aan 't Goor Smith", ''],
             'given name first'     => ["Jan 't Hooft, FACS", 'Jan', '', "'t Hooft", 'FACS'],
         ];
     }
