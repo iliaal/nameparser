@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- A name part that ends in an apostrophe and one letter keeps that letter lowercase:
+  `Hawai'i`, `Eto'o` and `KING'S` gave `Hawai'I`, `Eto'O` and `King'S`. One letter
+  before the apostrophe (`O'b`) or a typed capital (`Te'O`) still gives a capital.
+- Ukrainian names keep `я`, `ю`, `є` and `ї` lowercase after an apostrophe:
+  `В'ячеслав` and `МАР'ЯНА` gave `В'Ячеслав` and `Мар'Яна`.
+
 ## [1.8.0] - 2026-12-28
 
 ### Changed
