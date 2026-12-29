@@ -32,16 +32,6 @@ class LastnameMapper extends AbstractMapper
     ];
 
     /**
-     * Words that are particles only before "'t", as in "in 't Veld".
-     */
-    private const array PREPOSITIONS_BEFORE_ARTICLE = [
-        'aan' => true,
-        'in' => true,
-        'op' => true,
-        'uit' => true,
-    ];
-
-    /**
      * "S.T.", "S.T" and "Ó.", but not "St."; Text::key() drops the periods.
      */
     private const string DOTTED_INITIALS = '/\A(?:\p{L}\p{M}*\.)+(?:\p{L}\p{M}*)?\z/u';
@@ -151,7 +141,7 @@ class LastnameMapper extends AbstractMapper
         }
 
         $key = $this->getKey($part);
-        if (isset(self::PREPOSITIONS_BEFORE_ARTICLE[$key])) {
+        if (isset(Text::PREPOSITIONS_BEFORE_ARTICLE[$key])) {
             $next = $parts[$this->skipNicknameParts($parts, $k + 1)];
             if ($next instanceof LastnamePrefix && $this->particleKey($next->getValue()) === "'t") {
                 return new LastnamePrefix($part, $key);

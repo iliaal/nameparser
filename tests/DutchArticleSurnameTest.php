@@ -48,6 +48,8 @@ class DutchArticleSurnameTest extends TestCase
             'comma, preposition'    => ["In 't Veld, Sophie", 'Sophie', '', "in 't", "in 't Veld"],
             'comma, capitals after' => ["'t Hooft, GERARD", 'Gerard', '', "'t", "'t Hooft"],
             'particles after comma' => ["Hoff, Jan van 't", 'Jan', "van 't", '', 'Hoff'],
+            'after comma, in'       => ["Veld, Sophie in 't", 'Sophie', "in 't", '', 'Veld'],
+            'after comma, curly in' => ["Veld, Sophie Marie in \u{2019}t", 'Sophie', "Marie in 't", '', 'Veld'],
             'compound surname'      => ["Anna Bakker-van 't Hof", 'Anna', '', "'t", "Bakker-Van 't Hof"],
         ];
     }
@@ -79,9 +81,13 @@ class DutchArticleSurnameTest extends TestCase
             // input, first, middle, nickname, last
             'in without the article' => ['Mary In Kim', 'Mary', 'In', '', 'Kim'],
             'in before a particle'   => ['Mary In de Vries', 'Mary', 'In', '', 'de Vries'],
+            'in after the comma'     => ['Kim, Mary In', 'Mary', 'In', '', 'Kim'],
+            'in before van, comma'   => ['Vries, Mary In van', 'Mary', 'In van', '', 'Vries'],
             'quoted letter'          => ["John 't' Smith", 'John', '', 'T', 'Smith'],
             'longer word'            => ["John 'tis Smith", 'John', "'Tis", '', 'Smith'],
             'longer start'           => ["John Bakker\u{2019}t Smith", 'John', "Bakker\u{2019}T", '', 'Smith'],
+            'name before it, comma'  => ["Veld, Sophie Marie 't", 'Sophie', "Marie 't", '', 'Veld'],
+            'no surname after in'    => ["Sophie in 't", 'Sophie', '', '', "In 'T"],
             'no surname after it'    => ["John 't", 'John', '', '', "'T"],
         ];
     }
@@ -94,6 +100,43 @@ class DutchArticleSurnameTest extends TestCase
         $this->assertSame(
             [$first, $middle, $nickname, $last],
             [$name->getFirstname(), $name->getMiddlename(), $name->getNickname(), $name->getLastname()],
+        );
+    }
+
+    /**
+     * @return array<string, array{string, string, string, string, string}>
+     */
+    public static function unknownCredentialProvider(): array
+    {
+        return [
+            // input, first, initials, last, suffix
+            'van'                  => ['van Horn Smith, FACS', 'Facs', '', 'van Horn Smith', ''],
+            'article'              => ["'t Hooft Smith, FACS", 'Facs', '', "'t Hooft Smith", ''],
+            'article, curly'       => ["\u{2019}t Hooft Smith, FACS", 'Facs', '', "'t Hooft Smith", ''],
+            'article after title'  => ["Mr. 't Hooft Smith, FACS", 'Facs', '', "'t Hooft Smith", ''],
+            'in and article'       => ["In 't Veld Smith, FACS", 'Facs', '', "in 't Veld Smith", ''],
+            'nickname inside'      => ["In (Jantje) 't Veld Smith, FACS", 'Facs', '', "in 't Veld Smith", ''],
+            'in, one word'         => ['In Kim, FACS', 'In', '', 'Kim', 'FACS'],
+            'in without article'   => ['In Kim Lee, FACS', 'In', '', 'Lee', 'FACS'],
+            'in before a particle' => ['In van Lee Kim, FACS', 'In', '', 'Kim', 'FACS'],
+            'initial, van'         => ['J. van Horn Smith, FACS', 'Facs', '', 'J. van Horn Smith', ''],
+            'initial, article'     => ["J. 't Hooft Smith, FACS", "'T", 'J.', 'Smith', 'FACS'],
+            'initial, in'          => ["J. in 't Veld Smith, FACS", 'In', 'J.', 'Smith', 'FACS'],
+            'given name first'     => ["Jan 't Hooft, FACS", 'Jan', '', "'t Hooft", 'FACS'],
+        ];
+    }
+
+    /**
+     * An unknown uppercase word after the comma is a credential only when the left side has a given name.
+     */
+    #[DataProvider('unknownCredentialProvider')]
+    public function testUnknownCredentialAfterTheSurname(string $input, string $first, string $initials, string $last, string $suffix): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertSame(
+            [$first, $initials, $last, $suffix],
+            [$name->getFirstname(), $name->getInitials(), $name->getLastname(), $name->getSuffix()],
         );
     }
 

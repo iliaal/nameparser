@@ -70,7 +70,7 @@ class MiddlenameMapper extends AbstractMapper
                 continue;
             }
 
-            $parts[$k] = $this->makeMiddlename($part);
+            $parts[$k] = $this->makeMiddlename($part, $parts[$k + 1] ?? null);
         }
 
         return $parts;
@@ -79,12 +79,19 @@ class MiddlenameMapper extends AbstractMapper
     /**
      * Compound given-name particles keep the dictionary casing used for surnames.
      */
-    private function makeMiddlename(string $part): Middlename
+    private function makeMiddlename(string $part, AbstractPart|string|null $next): Middlename
     {
-        $key = Text::particleKey($part, $this->prefixes, $this->getKey($part));
+        $ownKey = $this->getKey($part);
+        $key = Text::particleKey($part, $this->prefixes, $ownKey);
 
         if ($key !== null) {
             return new MiddlenamePrefix($part, $this->prefixes[$key]);
+        }
+
+        if (isset(Text::PREPOSITIONS_BEFORE_ARTICLE[$ownKey])
+            && is_string($next)
+            && Text::particleKey($next, $this->prefixes) === "'t") {
+            return new MiddlenamePrefix($part, $ownKey);
         }
 
         return new Middlename($part);

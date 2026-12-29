@@ -28,6 +28,16 @@ final class Text
 
     private const int MAX_NICKNAME_DELIMITER_BYTES = 64;
 
+    /**
+     * Words that are particles only before "'t", as in "in 't Veld".
+     */
+    public const array PREPOSITIONS_BEFORE_ARTICLE = [
+        'aan' => true,
+        'in' => true,
+        'op' => true,
+        'uit' => true,
+    ];
+
     private const int MAX_NICKNAME_DELIMITER_PAIRS = 32;
 
     private const int MAX_KEY_CACHE_ENTRIES = 4096;
