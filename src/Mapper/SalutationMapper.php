@@ -57,11 +57,6 @@ class SalutationMapper extends AbstractMapper
     private array $multiWord = [];
 
     /**
-     * @var array<string, true>
-     */
-    private array $multiWordStarts = [];
-
-    /**
      * Index by first key, longest match first.
      *
      * @var array<string, list<array{array<int, string>, string}>>
@@ -99,7 +94,7 @@ class SalutationMapper extends AbstractMapper
         $this->spanCloserBytes = implode('', $this->spanDelimiters);
 
         if (self::$multiWordCache !== null && $salutations === self::$multiWordCache[0]) {
-            [, $this->multiWord, $this->multiWordStarts, $this->multiWordByFirst] = self::$multiWordCache;
+            [, $this->multiWord, $this->multiWordByFirst] = self::$multiWordCache;
 
             return;
         }
@@ -108,7 +103,6 @@ class SalutationMapper extends AbstractMapper
             if (str_contains((string) $key, ' ')) {
                 $keys = explode(' ', (string) $key);
                 $this->multiWord[] = [$keys, $salutation];
-                $this->multiWordStarts[$keys[0]] = true;
             }
         }
 
@@ -128,7 +122,7 @@ class SalutationMapper extends AbstractMapper
                 $snapshot[$key] = $salutation;
             }
 
-            self::$multiWordCache = [$snapshot, $this->multiWord, $this->multiWordStarts, $this->multiWordByFirst];
+            self::$multiWordCache = [$snapshot, $this->multiWord, $this->multiWordByFirst];
         } else {
             self::$multiWordCache = null;
         }
@@ -137,7 +131,7 @@ class SalutationMapper extends AbstractMapper
     /**
      * Last salutation table and the multi-word index built from it.
      *
-     * @var array{array<int|string, string>, list<array{array<int, string>, string}>, array<string, true>, array<string, list<array{array<int, string>, string}>>}|null
+     * @var array{array<int|string, string>, list<array{array<int, string>, string}>, array<string, list<array{array<int, string>, string}>>}|null
      */
     private static ?array $multiWordCache = null;
 
@@ -158,7 +152,7 @@ class SalutationMapper extends AbstractMapper
         $key = $this->getKey($token);
 
         return $key === self::LEADING_ARTICLE
-            || isset($this->multiWordStarts[$key])
+            || isset($this->multiWordByFirst[$key])
             || array_key_exists($key, $this->salutations);
     }
 
@@ -434,7 +428,7 @@ class SalutationMapper extends AbstractMapper
 
         $currentKey = $this->getKey($current);
 
-        if (! isset($this->multiWordStarts[$currentKey])
+        if (! isset($this->multiWordByFirst[$currentKey])
             && array_key_exists($currentKey, $this->salutations)) {
             return [new Salutation($current, $this->salutations[$currentKey]), 1];
         }
@@ -533,9 +527,9 @@ class SalutationMapper extends AbstractMapper
 
     /**
      * @param  PartArray  $parts
-     * @param  array<int, true>|null  $multiWordCover
+     * @param  array<int, true>  $multiWordCover
      */
-    private function isSalutationTokenAt(array $parts, int $index, ?array $multiWordCover = null): bool
+    private function isSalutationTokenAt(array $parts, int $index, array $multiWordCover): bool
     {
         $current = $parts[$index] ?? null;
         if (! is_string($current)) {
@@ -550,23 +544,8 @@ class SalutationMapper extends AbstractMapper
             return true;
         }
 
-        if ($multiWordCover !== null) {
-            if (isset($multiWordCover[$index])) {
-                return true;
-            }
-        } else {
-            foreach ($this->multiWord as [$keys]) {
-                for ($offset = 0; $offset < count($keys); $offset++) {
-                    $start = $index - $offset;
-                    if ($start < 0) {
-                        continue;
-                    }
-
-                    if ($this->isMatchingSubset($keys, array_slice($parts, $start, count($keys)))) {
-                        return true;
-                    }
-                }
-            }
+        if (isset($multiWordCover[$index])) {
+            return true;
         }
 
         $previous = $parts[$index - 1] ?? null;
