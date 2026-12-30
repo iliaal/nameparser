@@ -208,11 +208,11 @@ final class NameComparatorTest extends TestCase
                 Agreement::Possible,
                 [Reason::Spelling],
             ],
-            'short non-latin mark difference is spelling' => [
+            'short non-latin mark difference stays different' => [
                 new NameParts("И\u{0306}он", 'Петров'),
                 new NameParts('Ион', 'Петров'),
-                Agreement::Possible,
-                [Reason::Spelling],
+                Agreement::Different,
+                [Reason::FirstName],
             ],
 
             // Folding: umlaut / Nordic dual forms
@@ -1073,6 +1073,18 @@ final class NameComparatorTest extends TestCase
                 new NameParts('Allan', 'Brooks'),
                 Agreement::Possible,
                 [Reason::Spelling],
+            ],
+            'swapped fields with close first names are word placement' => [
+                new NameParts('Bryan', 'Ryan Lee', 'James'),
+                new NameParts('Ryan', 'Bryan James', 'Lee'),
+                Agreement::Possible,
+                [Reason::WordPlacement],
+            ],
+            'short given name with added digit stays different' => [
+                new NameParts('Jon', 'Miller'),
+                new NameParts('Jon2', 'Miller'),
+                Agreement::Different,
+                [Reason::FirstName],
             ],
             'short given names Jon and John are spelling' => [
                 new NameParts('Jon', 'Miller'),

@@ -76,7 +76,8 @@ final class EditDistance
         }
 
         if (count($long) > $length) {
-            return array_slice($short, $at) === array_slice($long, $at + 1)
+            return preg_match('/^\p{L}$/u', $long[$at]) === 1
+                && array_slice($short, $at) === array_slice($long, $at + 1)
                 && ($at < $length || ! in_array($long[$at], ['a', 'e'], true));
         }
 

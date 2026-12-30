@@ -11,7 +11,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `NameComparator` reports short given names as `Possible` with `Reason::Spelling` when they
   differ by one added letter or by `c`/`k`, `i`/`y` or `s`/`z`: `Jon` and `John`, `Sara` and
   `Sarah`, `Eric` and `Erik` were `Different`. An added final `a` or `e` (`Paul` and `Paula`,
-  `Jan` and `Jane`) and short surnames stay `Different`.
+  `Jan` and `Jane`) does not count, and the rule does not apply to surnames.
+
+### Fixed
+
+- `NameComparator` reports a first name and surname that changed places as `Possible` with
+  `Reason::WordPlacement` when the two first names are also close in spelling. `Marina Lee, Marian James`
+  against `Marian James, Marina Lee` was `Different`.
 
 ## [1.9.0] - 2026-12-30
 

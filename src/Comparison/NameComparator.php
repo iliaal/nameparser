@@ -36,7 +36,7 @@ final class NameComparator
 
         if (
             $surname->agreement !== Agreement::Same
-            && ! $given->has(Reason::MiddleName)
+            && (! $given->has(Reason::MiddleName) || self::areFieldsSwapped($foldedA, $foldedB))
             && SurnameComparer::sameWordMultiset(
                 [...$foldedA->given, ...$foldedA->surname],
                 [...$foldedB->given, ...$foldedB->surname],
@@ -47,6 +47,12 @@ final class NameComparator
         }
 
         return self::combine($surname, $given, $suffix);
+    }
+
+    private static function areFieldsSwapped(FoldedName $a, FoldedName $b): bool
+    {
+        return FoldedWord::sequencesEqual($a->given, $b->surname)
+            && FoldedWord::sequencesEqual($a->surname, $b->given);
     }
 
     private static function combine(Comparison ...$parts): Comparison
