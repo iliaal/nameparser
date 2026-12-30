@@ -58,6 +58,34 @@ final class StructuralCommaSplitter
     }
 
     /**
+     * Count normalized words before credential joins, without allocating token
+     * strings. Only unmasked commas and spaces separate tokens.
+     *
+     * @param  array<string, string>  $nicknameDelimiters
+     */
+    public static function assertTokenBudget(string $name, array $nicknameDelimiters): void
+    {
+        // N+1 nonempty tokens need at least N+1 bytes and N separators.
+        if (strlen($name) < (Text::MAX_INPUT_TOKENS * 2) + 1
+            || substr_count($name, ' ') + substr_count($name, ',') < Text::MAX_INPUT_TOKENS) {
+            return;
+        }
+
+        $masked = self::mask($name, $nicknameDelimiters);
+        $length = strlen($masked);
+        $offset = 0;
+        $tokens = 0;
+        while ($offset < $length) {
+            $offset += strspn($masked, ' ,', $offset);
+            if ($offset === $length) {
+                break;
+            }
+            Text::assertInputTokenCount(++$tokens);
+            $offset += strcspn($masked, ' ,', $offset);
+        }
+    }
+
+    /**
      * replace each comma that falls inside a matched delimiter pair with a
      * placeholder so the comma split leaves the nickname intact. Only spans
      * that actually close are masked; an unmatched opener masks nothing. A

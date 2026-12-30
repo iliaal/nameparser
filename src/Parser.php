@@ -1043,11 +1043,6 @@ class Parser
         return StructuralCommaSplitter::split($name, $this->getNicknameDelimiters());
     }
 
-    private function maskDelimitedCommas(string $name): string
-    {
-        return StructuralCommaSplitter::mask($name, $this->getNicknameDelimiters());
-    }
-
     private function assertInputByteBudget(string $name): void
     {
         Text::assertInputByteBudget($name);
@@ -1060,30 +1055,7 @@ class Parser
             return;
         }
 
-        $budgetInput = $this->maskDelimitedCommas($name);
-        $tokens = 0;
-        $insideToken = false;
-        $length = strlen($budgetInput);
-
-        // Normalization has already applied the configured whitespace rules.
-        // Match tokenization: retained interior tabs are content, not separators.
-        for ($i = 0; $i < $length; $i++) {
-            if ($budgetInput[$i] === ' '
-                || $budgetInput[$i] === ',') {
-                $insideToken = false;
-
-                continue;
-            }
-
-            if ($insideToken) {
-                continue;
-            }
-
-            $insideToken = true;
-            $tokens++;
-
-            Text::assertInputTokenCount($tokens);
-        }
+        StructuralCommaSplitter::assertTokenBudget($name, $this->getNicknameDelimiters());
     }
 
     /**
