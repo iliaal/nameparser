@@ -7,6 +7,7 @@ use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\Lastname;
 use Iliaal\NameParser\Part\Middlename;
 use Iliaal\NameParser\Part\MiddlenamePrefix;
+use Iliaal\NameParser\Text;
 
 /**
  * @phpstan-import-type PartArray from AbstractMapper
@@ -69,7 +70,7 @@ class MiddlenameMapper extends AbstractMapper
                 continue;
             }
 
-            $parts[$k] = $this->makeMiddlename($part);
+            $parts[$k] = $this->makeMiddlename($part, $parts[$k + 1] ?? null);
         }
 
         return $parts;
@@ -78,12 +79,19 @@ class MiddlenameMapper extends AbstractMapper
     /**
      * Compound given-name particles keep the dictionary casing used for surnames.
      */
-    private function makeMiddlename(string $part): Middlename
+    private function makeMiddlename(string $part, AbstractPart|string|null $next): Middlename
     {
-        $key = $this->getKey($part);
+        $ownKey = $this->getKey($part);
+        $key = Text::particleKey($part, $this->prefixes, $ownKey);
 
-        if (array_key_exists($key, $this->prefixes)) {
+        if ($key !== null) {
             return new MiddlenamePrefix($part, $this->prefixes[$key]);
+        }
+
+        if (Text::isPrepositionBeforeArticle($part, null, $ownKey)
+            && is_string($next)
+            && Text::particleKey($next, $this->prefixes) === "'t") {
+            return new MiddlenamePrefix($part, $ownKey);
         }
 
         return new Middlename($part);

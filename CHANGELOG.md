@@ -15,6 +15,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the configured delimiters, decide once per matched outer span (including
   nested wrappers), and leave spans consumed by the suffix scan unchanged.
   Credential-led and structural comma-tail readings still use the old joins.
+- The Dutch `'t` stays in the surname, also as `van 't`, `van't`, `in 't`, `op 't`,
+  `aan 't` and `uit 't`: `Jan van 't Hoff` gave last name `Hoff` and middle name
+  `van 'T`, and `J.H. van 't Hoff` gave first name `Van`.
+- `'t Hooft Smith, FACS` and `In 't Veld Smith, FACS` read as a surname before the
+  comma, as `van Horn Smith, FACS` does; they gave first names `'T` and `In`.
+- `'t Hooft, Gerard` renders last name `'t Hooft` instead of `'T Hooft`. A curly
+  apostrophe in this particle renders straight.
 
 ## [1.8.0] - 2026-12-28
 

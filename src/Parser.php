@@ -693,10 +693,31 @@ class Parser
      */
     private function leadsWithLastnamePrefix(Name $name): bool
     {
-        foreach ($name->getParts() as $part) {
-            if ($part instanceof Firstname) {
-                return array_key_exists(Text::key($part->getValue()), $this->getPrefixes());
+        $words = array_values(array_filter(
+            $name->getParts(),
+            static fn($part): bool => $part instanceof GivenNamePart,
+        ));
+
+        foreach ($words as $i => $part) {
+            if (! ($part instanceof Firstname)) {
+                continue;
             }
+
+            $prefixes = $this->getPrefixes();
+            $key = Text::particleKey($part->getValue(), $prefixes);
+            if ($key !== null && ! in_array($key, ["'t", "van't"], true)) {
+                return true;
+            }
+
+            // An initial is a given name: the tail of "J. 't Hooft Smith, FACS" stays a credential.
+            if ($i > 0) {
+                return false;
+            }
+
+            return $key !== null
+                || isset($words[2])
+                && Text::particleKey($words[1]->getValue(), $prefixes) === "'t"
+                && Text::isPrepositionBeforeArticle($part->getValue(), $words[2]->getValue());
         }
 
         return false;
