@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- In surname-first mode, spaced credential normalization retains the joins in a
+  matched wrapper split across surname and given-name segments:
+  `(Kim Ph. D., MD) Min` again reads Min Kim with PhD MD suffixes. Intact
+  nickname spans retain their original spaces.
+
 ### Performance
 
 - For normalized input long enough to exceed the 65,536-token limit,

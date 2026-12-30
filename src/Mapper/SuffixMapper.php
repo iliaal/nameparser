@@ -401,13 +401,15 @@ class SuffixMapper extends AbstractMapper
 
     /**
      * Same credential normalization using the caller's nickname delimiters.
+     * The optional surname split returns the first given-name word index.
      *
      * @internal Shared by Parser and Confidence.
      *
      * @param  array<int|string, string>  $suffixes
      * @param  array<string, string>  $nicknameDelimiters
+     * @param  (callable(list<string>): ?int)|null  $surnameSplit
      */
-    public static function joinSpacedCredentialsWithDelimiters(string $text, array $suffixes, array $nicknameDelimiters): string
+    public static function joinSpacedCredentialsWithDelimiters(string $text, array $suffixes, array $nicknameDelimiters, ?callable $surnameSplit = null): string
     {
         // Skip names in which no word but the first could start one.
         if (preg_match('/[ ,](?:[^ ,]*\.|[^ ,aeiouy]+) /i', $text) !== 1) {
@@ -448,7 +450,7 @@ class SuffixMapper extends AbstractMapper
             if ($pattern !== null
                 && preg_match($pattern, $first . ' ' . $second) === 1
                 && self::isCredential($first . $second, $suffixes)) {
-                $protectedSpaces ??= self::nicknameJoinBoundaries($text, $nicknameDelimiters, $suffixes, $pairs);
+                $protectedSpaces ??= self::nicknameJoinBoundaries($text, $nicknameDelimiters, $suffixes, $pairs, $surnameSplit);
                 if (! isset($protectedSpaces[$space])) {
                     $tokens[$i] .= $next;
                     unset($tokens[$i + 1]);
@@ -472,9 +474,10 @@ class SuffixMapper extends AbstractMapper
      * @param  array<string, string>  $nicknameDelimiters
      * @param  array<int|string, string>  $suffixes
      * @param  array<string, array<string, string>>  $pairs
+     * @param  (callable(list<string>): ?int)|null  $surnameSplit
      * @return array<int, true>
      */
-    private static function nicknameJoinBoundaries(string $text, array $nicknameDelimiters, array $suffixes, array $pairs): array
+    private static function nicknameJoinBoundaries(string $text, array $nicknameDelimiters, array $suffixes, array $pairs, ?callable $surnameSplit): array
     {
         $delimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
         if ($delimiters === [] || strpbrk($text, implode('', array_keys($delimiters))) === false
@@ -524,8 +527,14 @@ class SuffixMapper extends AbstractMapper
             $survivingCounts[$span] = ($survivingCounts[$span] ?? 0) + 1;
         }
 
+        $split = $surnameSplit === null ? null : $surnameSplit($words);
         $protected = [];
         foreach ($mapped['bounds'] as [$first, $last]) {
+            // Surname-first routing cuts the span into separate mapper inputs.
+            // A nickname would not survive that split, so retain credential joins.
+            if ($split !== null && $first < $split && $split <= $last) {
+                continue;
+            }
             $span = implode(' ', array_slice($words, $first, $last - $first + 1));
             if (($survivingCounts[$span] ?? 0) !== $originalCounts[$span]) {
                 continue;
