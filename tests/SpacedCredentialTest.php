@@ -413,6 +413,28 @@ class SpacedCredentialTest extends TestCase
         $this->assertSame($input, $name->getSource());
     }
 
+    public function testSurnameFirstSplitsWrappedCredentialSpanBeforeMapping(): void
+    {
+        $parser = (new Parser())->setSurnameFirst(true);
+        foreach (['(Kim Ph. D., MD) Min', 'Dr. (Kim Ph. D., MD) Min'] as $input) {
+            $name = $parser->parse($input);
+            $this->assertSame('Min', $name->getFirstname());
+            $this->assertSame('', $name->getInitials());
+            $this->assertSame('', $name->getMiddlename());
+            $this->assertSame('Kim', $name->getLastname());
+            $this->assertSame('PhD MD', $name->getSuffix());
+            $this->assertSame('', $name->getNickname());
+            $this->assertSame(str_replace('Ph. D.', 'Ph.D.', $input), $name->getSource());
+            $this->assertSame(['ambiguous' => false, 'notes' => []], $name->getConfidence());
+        }
+
+        $intact = $parser->parse('Smith (Bob Ph. D., MD) John');
+        $this->assertSame('Smith', $intact->getLastname());
+        $this->assertSame('John', $intact->getFirstname());
+        $this->assertSame('Bob Ph. D., Md', $intact->getNickname());
+        $this->assertSame('Smith (Bob Ph. D., MD) John', $intact->getSource());
+    }
+
     /**
      * Joining credentials must not hide words from the token limit.
      */

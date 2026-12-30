@@ -37,6 +37,7 @@ class Confidence
      * @return array{ambiguous: bool, notes: list<string>}
      *
      * @throws \InvalidArgumentException when the whitespace set is not valid UTF-8
+     * @throws \LengthException when the input or supplied tokens exceed their budgets
      */
     public static function assess(
         string $original,
@@ -171,15 +172,11 @@ class Confidence
     /**
      * @param  array<string, string>  $nicknameDelimiters
      */
-    private static function assertOriginalTokenBudget(
-        string $normalized,
-        array $nicknameDelimiters,
-    ): void {
-        if (strlen($normalized) < (Text::MAX_INPUT_TOKENS * 2) + 1) {
-            return;
+    private static function assertOriginalTokenBudget(string $normalized, array $nicknameDelimiters): void
+    {
+        if (strlen($normalized) >= (Text::MAX_INPUT_TOKENS * 2) + 1) {
+            StructuralCommaSplitter::assertTokenBudget($normalized, $nicknameDelimiters);
         }
-
-        Text::assertInputTokenCount(count(self::tokenize($normalized, $nicknameDelimiters)));
     }
 
     /**

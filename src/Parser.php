@@ -219,7 +219,12 @@ class Parser
         $this->assertInputTokenBudget($name);
 
         if (! $this->customMappers || $this->promotedDefaultMappers) {
-            $name = SuffixMapper::joinSpacedCredentialsWithDelimiters($name, $this->getSuffixes(), $this->getNicknameDelimiters());
+            $name = SuffixMapper::joinSpacedCredentialsWithDelimiters(
+                $name,
+                $this->getSuffixes(),
+                $this->getNicknameDelimiters(),
+                $this->surnameFirst ? $this->surnameFirstSplitIndex(...) : null,
+            );
         }
 
         $plain = $this->parsePlainName($name);
@@ -1050,11 +1055,6 @@ class Parser
         return StructuralCommaSplitter::split($name, $this->getNicknameDelimiters());
     }
 
-    private function maskDelimitedCommas(string $name): string
-    {
-        return StructuralCommaSplitter::mask($name, $this->getNicknameDelimiters());
-    }
-
     private function assertInputByteBudget(string $name): void
     {
         Text::assertInputByteBudget($name);
@@ -1067,30 +1067,7 @@ class Parser
             return;
         }
 
-        $budgetInput = $this->maskDelimitedCommas($name);
-        $tokens = 0;
-        $insideToken = false;
-        $length = strlen($budgetInput);
-
-        // Normalization has already applied the configured whitespace rules.
-        // Match tokenization: retained interior tabs are content, not separators.
-        for ($i = 0; $i < $length; $i++) {
-            if ($budgetInput[$i] === ' '
-                || $budgetInput[$i] === ',') {
-                $insideToken = false;
-
-                continue;
-            }
-
-            if ($insideToken) {
-                continue;
-            }
-
-            $insideToken = true;
-            $tokens++;
-
-            Text::assertInputTokenCount($tokens);
-        }
+        StructuralCommaSplitter::assertTokenBudget($name, $this->getNicknameDelimiters());
     }
 
     /**
@@ -1114,6 +1091,23 @@ class Parser
             : implode(' ', $peeled) . ' ' . $surname;
 
         return [$segment, $tokens];
+    }
+
+    /**
+     * Resolve the same leading surname boundary used by the parser.
+     *
+     * @param  list<string>  $words
+     */
+    private function surnameFirstSplitIndex(array $words): ?int
+    {
+        $taken = $this->takeSurnameFirst($words);
+        if ($taken === null) {
+            return null;
+        }
+
+        $split = count($words) - count($taken[1]);
+
+        return array_slice($words, $split) === $taken[1] ? $split : null;
     }
 
     /**
