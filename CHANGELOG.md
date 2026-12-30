@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-30
+
 ### Changed
 
 - `NameComparator` reports short given names as `Possible` with `Reason::Spelling` when they
@@ -499,7 +501,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `setWhitespace()` now trims the configured characters from the edges of the input.
 - `setMaxSalutationIndex()` larger than the token count no longer emits undefined-array-key warnings.
 
-[Unreleased]: https://github.com/iliaal/nameparser/compare/1.9.0...HEAD
+[Unreleased]: https://github.com/iliaal/nameparser/compare/1.9.1...HEAD
+[1.9.1]: https://github.com/iliaal/nameparser/compare/1.9.0...1.9.1
 [1.9.0]: https://github.com/iliaal/nameparser/compare/1.8.0...1.9.0
 [1.8.0]: https://github.com/iliaal/nameparser/compare/1.7.4...1.8.0
 [1.7.4]: https://github.com/iliaal/nameparser/compare/1.7.3...1.7.4
