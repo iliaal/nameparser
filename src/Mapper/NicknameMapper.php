@@ -119,11 +119,29 @@ class NicknameMapper extends AbstractMapper
     }
 
     /**
+     * Return the bounds of each matched multi-token outer span, without treating
+     * a nested opener or an adjacent span as part of its boundary.
+     *
+     * @internal For SuffixMapper's credential normalization.
+     *
+     * @param  PartArray  $parts
+     * @return array{parts: PartArray, bounds: list<array{int, int}>}
+     */
+    public function mapWithSpanBounds(array $parts): array
+    {
+        $bounds = [];
+        $mapped = $this->mapParts($parts, bounds: $bounds, trackBounds: true);
+
+        return ['parts' => $mapped, 'bounds' => $bounds];
+    }
+
+    /**
      * @param  PartArray  $parts
      * @param  array<int, true>  $multiTokenParts
+     * @param  list<array{int, int}>  $bounds
      * @return PartArray
      */
-    private function mapParts(array $parts, array &$multiTokenParts = [], bool $trackMultiTokenParts = false): array
+    private function mapParts(array $parts, array &$multiTokenParts = [], bool $trackMultiTokenParts = false, array &$bounds = [], bool $trackBounds = false): array
     {
         $parts = $this->normalizeParts($parts);
 
@@ -239,6 +257,9 @@ class NicknameMapper extends AbstractMapper
                         foreach ($pending as $index => $_) {
                             $multiTokenParts[$index] = true;
                         }
+                    }
+                    if ($trackBounds && count($pending) > 1) {
+                        $bounds[] = [array_key_first($pending), $k];
                     }
                     $pending = [];
                 }
