@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   comma, as `van Horn Smith, FACS` does; they gave first names `'T` and `In`.
 - `'t Hooft, Gerard` renders last name `'t Hooft` instead of `'T Hooft`. A curly
   apostrophe in this particle renders straight.
+- A title with no space after its period is read as a title: `Dr.John Smith` and
+  `Smith, Dr.John` gave first name `Dr.John`, and `Dr.Smith, John` gave last name
+  `Dr.Smith`. `getSource()` returns the form with the space.
 
 ## [1.8.0] - 2026-12-28
 

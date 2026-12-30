@@ -70,6 +70,13 @@ class Confidence
         } else {
             // Count the words as given; joining credentials makes fewer of them.
             self::assertOriginalTokenBudget($normalized, self::delimiters($nicknameDelimiters));
+            $normalized = GluedTitles::separate(
+                $normalized,
+                $salutations ?? English::SALUTATIONS,
+                $suffixes ?? English::SUFFIXES,
+                $connectors === null || $connectors === [] ? SalutationMapper::DEFAULT_CONNECTORS : $connectors,
+                self::delimiters($nicknameDelimiters),
+            );
             $normalized = SuffixMapper::joinSpacedCredentialsWithDelimiters($normalized, $suffixes ?? English::SUFFIXES, self::delimiters($nicknameDelimiters));
         }
 

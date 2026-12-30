@@ -99,6 +99,14 @@ cases.
   (`"Rt. Hon. Boris Johnson"`, `"The Rt Hon Boris Johnson"`). Several of these
   are also real surnames, so the confidence pass flags the bare two-token form.
 
+- A title typed without the space after its period is still a title: `"Dr.John Smith"`,
+  `"Prof.Dr.Hans Müller"`, and `"Smith, Dr.John"` read like the spaced form, and
+  `getSource()` returns that form. This covers one-word titles at the start of the name
+  or right after its first comma; `"Rt.Hon.Boris Johnson"`, `"Mr.&Mrs. Smith"`, and a title
+  inside a nickname stay as typed. So do a configured credential (`"Jane Doe, Dr.PH"`)
+  and an all-caps word after the comma of a mixed-case name (`"Jane Doe, DR.NAT"`).
+  A parser with custom mappers gets the text as typed.
+
 ## Requirements
 
 - PHP 8.3+ (tested through 8.5)
