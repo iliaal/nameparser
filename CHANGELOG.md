@@ -8,6 +8,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- A name part that ends in an apostrophe and one letter keeps that letter lowercase:
+  `Hawai'i`, `Eto'o` and `KING'S` gave `Hawai'I`, `Eto'O` and `King'S`. One letter
+  before the apostrophe (`O'b`) or a typed capital (`Te'O`) still gives a capital.
+- Ukrainian names keep `я`, `ю`, `є` and `ї` lowercase after an apostrophe:
+  `В'ячеслав` and `МАР'ЯНА` gave `В'Ячеслав` and `Мар'Яна`.
 - In names without a structural comma, spaced credential normalization keeps
   the words inside name-led matched multi-word nicknames, even before a comma inside
   the nickname: `John (Bob Ph. D., MD) Smith` retains `Ph. D.`. Credentials
