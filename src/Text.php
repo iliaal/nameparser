@@ -28,6 +28,16 @@ final class Text
 
     private const int MAX_NICKNAME_DELIMITER_BYTES = 64;
 
+    /**
+     * Words that are particles only before "'t", as in "in 't Veld".
+     */
+    private const array PREPOSITIONS_BEFORE_ARTICLE = [
+        'aan' => true,
+        'in' => true,
+        'op' => true,
+        'uit' => true,
+    ];
+
     private const int MAX_NICKNAME_DELIMITER_PAIRS = 32;
 
     private const int MAX_KEY_CACHE_ENTRIES = 4096;
@@ -233,6 +243,44 @@ final class Text
         $key = rtrim($key, ',;:)');
 
         return mb_strtolower($key, 'UTF-8');
+    }
+
+    /**
+     * The dictionary key of a surname particle, or null for any other word.
+     * key() trims the apostrophe of the Dutch "'t", so that form is looked up
+     * with it, and a curly one counts as straight.
+     *
+     * @param  array<int|string, string>  $particles
+     * @param  string|null  $key  a mapper's own key for the word, if it has one
+     */
+    public static function particleKey(string $word, array $particles, ?string $key = null): ?string
+    {
+        $key ??= self::key($word);
+        if (array_key_exists($key, $particles)) {
+            return $key;
+        }
+
+        if (preg_match('/\A(van)?[\'\x{2018}\x{2019}]t\z/iu', $word, $matches) !== 1) {
+            return null;
+        }
+
+        $key = strtolower($matches[1] ?? '') . "'t";
+
+        return array_key_exists($key, $particles) ? $key : null;
+    }
+
+    /**
+     * Whether a word that "'t" follows is a particle, as in "in 't Veld".
+     * "I.N. 't Veld" and "AAN 't Goor" have initials; "AAN 'T GOOR" has none.
+     *
+     * @param  string|null  $surname  the word after "'t", if there is one
+     * @param  string|null  $key  a mapper's own key for the word, if it has one
+     */
+    public static function isPrepositionBeforeArticle(string $word, ?string $surname, ?string $key = null): bool
+    {
+        return isset(self::PREPOSITIONS_BEFORE_ARTICLE[$key ?? self::key($word)])
+            && ! str_contains($word, '.')
+            && ($surname === null || ! self::isUpperCase($word) || self::isUpperCase($surname));
     }
 
     public static function letters(string $word): string

@@ -92,6 +92,299 @@ class SpacedCredentialTest extends TestCase
     }
 
     /**
+     * @return array<string, array{string, string, string, string, array<string, string>}>
+     */
+    public static function nicknameCredentialPairs(): array
+    {
+        return [
+            'protected comma' => ['John (Bob Ph. D., MD) Smith', 'John (Bob Ph. D., MD) Smith', 'Bob Ph. D., Md', '', []],
+            'credential span then nickname' => ['John (MD Ph. D., RN) (Pat Ph. D., RN) Smith', 'John (MD Ph.D., RN) (Pat Ph. D., RN) Smith', 'Md Ph.D., Rn Pat Ph. D., Rn', '', []],
+            'nickname then credential span' => ['John (Pat Ph. D., RN) (MD Ph. D., RN) Smith', 'John (Pat Ph. D., RN) (MD Ph.D., RN) Smith', 'Pat Ph. D., Rn Md Ph.D., Rn', '', []],
+            'nested nickname' => ['John ([Bob Ph. D., MD]) Smith', 'John ([Bob Ph. D., MD]) Smith', '[Bob Ph. D., Md]', '', []],
+            'structural separator without spaces' => ['Smith,John (Bob Ph. D., MD),RN', 'Smith,John (Bob Ph.D., MD),RN', 'Bob Ph.D., Md', 'RN', []],
+            'structural comma after nickname' => ['Smith, John "Bob Ph. D. MD", RN', 'Smith, John "Bob Ph.D. MD", RN', 'Bob Ph.D. Md', 'RN', []],
+            'two outside pairs after a nickname' => ['John (Bob R. Ph., MD) Smith R. Ph. Ph. D.', 'John (Bob R. Ph., MD) Smith R.Ph. Ph.D.', 'Bob R. Ph., Md', 'RPh PhD', []],
+            'custom multibyte delimiter' => ['John «Bob Ph. D., MD» Smith Ph. D.', 'John «Bob Ph. D., MD» Smith Ph.D.', 'Bob Ph. D., Md', 'PhD', ['«' => '»']],
+            'custom multibyte delimiter before comma' => ['Smith, John «Bob Ph. D., MD», RN', 'Smith, John «Bob Ph.D., MD», RN', 'Bob Ph.D., Md', 'RN', ['«' => '»']],
+            'custom multi-character delimiter' => ['Smith, John [[Bob Ph. D., MD]], RN', 'Smith, John [[Bob Ph.D., MD]], RN', 'Bob Ph.D., Md', 'RN', ['[[' => ']]']],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $delimiters
+     */
+    #[DataProvider('nicknameCredentialPairs')]
+    public function testSpacedCredentialsRespectSpaceFormAndCommaTailPolicies(
+        string $input,
+        string $source,
+        string $nickname,
+        string $suffix,
+        array $delimiters,
+    ): void {
+        $parser = (new Parser())->setNicknameDelimiters($delimiters);
+        $name = $parser->parse($input);
+        $this->assertSame($source, $name->getSource());
+        $this->assertSame($nickname, $name->getNickname());
+        $this->assertSame($suffix, $name->getSuffix());
+        $this->assertSame('John', $name->getFirstname());
+        $this->assertSame('Smith', $name->getLastname());
+        $this->assertSame($name->getConfidence(), Confidence::assess($input, nicknameDelimiters: $delimiters));
+    }
+
+    public function testSpaceFormNicknamePairsAcrossWrappersPositionsAndCasing(): void
+    {
+        $wrappers = [
+            ['(', ')', []], ['[', ']', []], ['{', '}', []], ['<', '>', []],
+            ['"', '"', []], ["'", "'", []], ['«', '»', ['«' => '»']], ['[[', ']]', ['[[' => ']]']],
+        ];
+        $shapes = ['John %s Smith', 'John Smith %s', '%s John Smith', 'John %s Smith R. Ph.'];
+        foreach ($wrappers as [$open, $close, $delimiters]) {
+            $parser = (new Parser())->setNicknameDelimiters($delimiters);
+            foreach (['Bob Ph. D., MD' => 'Bob Ph. D., Md', 'Bob R. Ph., MD' => 'Bob R. Ph., Md'] as $text => $nickname) {
+                foreach ($shapes as $shape) {
+                    foreach (['mixed', 'upper', 'lower', 'nickname-upper'] as $case) {
+                        $wrapped = $open . ($case === 'nickname-upper' ? strtoupper($text) : $text) . $close;
+                        $input = sprintf($shape, $wrapped);
+                        $input = match ($case) {
+                            'upper' => strtoupper($input),
+                            'lower' => strtolower($input),
+                            default => $input,
+                        };
+                        $suffix = $shape === end($shapes) ? 'RPh' : '';
+                        $source = $suffix === '' ? $input : substr($input, 0, -6) . str_replace(' ', '', substr($input, -6));
+                        $name = $parser->parse($input);
+                        $this->assertSame([
+                            'salutation' => '', 'firstname' => 'John', 'initials' => '', 'middlename' => '',
+                            'lastname_prefix' => '', 'lastname' => 'Smith', 'suffix' => $suffix,
+                            'nickname' => $nickname, 'given_name' => 'John', 'full_name' => 'John Smith',
+                        ], $name->toArray(), $input);
+                        $this->assertSame($source, $name->getSource(), $input);
+                    }
+                }
+            }
+        }
+    }
+
+    public function testWrappedCommaCredentialReadingsStayAsOnMaster(): void
+    {
+        $forms = [
+            ['Smith, John, (MD PhD)', 'MD PhD', '', []],
+            ['JOHN SMITH, MD, FACS (MD PhD)', 'MD FACS MD PhD', '', []],
+            ['John Smith, (BOB MD), FACS', 'FACS', 'Bob Md', []],
+            ['John Smith, FACS (BILLY BOB)', 'FACS (BILLY BOB)', '', []],
+            ['John Smith, LCSW-R (NY STATE)', 'LCSW-R (NY STATE)', '', []],
+            ['John Smith, «BOB MD», RN', '«BOB MD» RN', '', ['«' => '»']],
+            ['Smith, John (Bob MD), FACS', 'FACS', 'Bob Md', []],
+        ];
+        foreach ($forms as [$input, $suffix, $nickname, $delimiters]) {
+            $name = (new Parser())->setNicknameDelimiters($delimiters)->parse($input);
+            $this->assertSame([
+                'salutation' => '', 'firstname' => 'John', 'initials' => '', 'middlename' => '',
+                'lastname_prefix' => '', 'lastname' => 'Smith', 'suffix' => $suffix,
+                'nickname' => $nickname, 'given_name' => 'John', 'full_name' => 'John Smith',
+            ], $name->toArray(), $input);
+        }
+    }
+
+    public function testCredentialLedWrappedSpansKeepEstablishedJoins(): void
+    {
+        foreach ([['(', ')', []], ['[', ']', []], ['{', '}', []], ['<', '>', []],
+            ['"', '"', []], ["'", "'", []], ['«', '»', ['«' => '»']], ['[[', ']]', ['[[' => ']]']]] as [$open, $close, $delimiters]) {
+            foreach (['md ph. d., rn' => 'Md Ph.D., Rn', 'md r. ph., rn' => 'Md R.Ph., Rn',
+                'md ph. d., ph. d., rn' => 'Md Ph.D., Ph.D., Rn'] as $text => $nickname) {
+                $input = 'john ' . $open . $text . $close . ' smith r. ph.';
+                $name = (new Parser())->setNicknameDelimiters($delimiters)->parse($input);
+                $this->assertSame([
+                    'salutation' => '', 'firstname' => 'John', 'initials' => '', 'middlename' => '',
+                    'lastname_prefix' => '', 'lastname' => 'Smith', 'suffix' => 'RPh',
+                    'nickname' => $nickname, 'given_name' => 'John', 'full_name' => 'John Smith',
+                ], $name->toArray(), $input);
+                $this->assertSame(str_replace(['ph. d.', 'r. ph.'], ['ph.d.', 'r.ph.'], $input), $name->getSource());
+            }
+        }
+    }
+
+    public function testNestedWrapperSpansDecideOnlyFromTheOuterOpening(): void
+    {
+        // Expected fields come from master; only literal spaces in name-led
+        // nicknames are intentionally restored in the corresponding fixtures.
+        $common = [
+            'salutation' => '', 'firstname' => 'John', 'initials' => '', 'middlename' => '',
+            'lastname_prefix' => '', 'lastname' => 'Smith', 'suffix' => '', 'nickname' => '',
+            'given_name' => 'John', 'full_name' => 'John Smith',
+        ];
+        $fixtures = [
+            ['John (Ph. D. (Bob), Ph. D., RN) Smith',
+                [], 'John (Ph. D. (Bob), Ph.D., RN) Smith',
+                ['nickname' => 'Ph. D. (Bob), Ph.D., Rn'], ['ambiguous' => false, 'notes' => []]],
+            ['John ( Ph. D., RN) Smith',
+                [], 'John ( Ph.D., RN) Smith',
+                ['nickname' => 'Ph.D., Rn'], ['ambiguous' => false, 'notes' => []]],
+            ['John «Bob Ph. D., FACP» Smith «Bob Ph. D., FACP» MPH',
+                ['«' => '»'], 'John «Bob Ph.D., FACP» Smith «Bob Ph.D., FACP» MPH',
+                ['middlename' => 'Smith Bob', 'lastname' => 'Ph.D.,', 'suffix' => 'FACP» MPH', 'nickname' => 'Bob Ph.D., Facp', 'given_name' => 'John Smith Bob', 'full_name' => 'John Smith Bob Ph.D.,'], ['ambiguous' => false, 'notes' => []]],
+            ['John «Bob Ph. D., FACP» «Bob Ph. D., FACP» Smith',
+                ['«' => '»'], 'John «Bob Ph. D., FACP» «Bob Ph. D., FACP» Smith',
+                ['nickname' => 'Bob Ph. D., Facp Bob Ph. D., Facp'], ['ambiguous' => false, 'notes' => []]],
+            ['John Smith (MD (Internal Medicine), Ph. D., FACP) MPH',
+                [], 'John Smith (MD (Internal Medicine), Ph.D., FACP) MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Internal Medicine), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['JOHN SMITH (MD (INTERNAL MEDICINE), PH. D., FACP) MPH',
+                [], 'JOHN SMITH (MD (INTERNAL MEDICINE), PH.D., FACP) MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Internal Medicine), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['john smith (md (internal medicine), ph. d., facp) mph',
+                [], 'john smith (md (internal medicine), ph.d., facp) mph',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Internal Medicine), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith [MD (Internal Medicine), Ph. D., FACP] MPH',
+                [], 'John Smith [MD (Internal Medicine), Ph.D., FACP] MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Internal Medicine), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith {MD [Internal Medicine], Ph. D., FACP} MPH',
+                [], 'John Smith {MD [Internal Medicine], Ph.D., FACP} MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md [Internal Medicine], Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John (Bob (MD), Ph. D., RN) Smith',
+                [], 'John (Bob (MD), Ph. D., RN) Smith',
+                ['nickname' => 'Bob (Md), Ph. D., Rn'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John (MD (Bob Ph. D., RN), Ph. D., FACP) Smith',
+                [], 'John (MD (Bob Ph.D., RN), Ph.D., FACP) Smith',
+                ['nickname' => 'Md (Bob Ph.D., Rn), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John (Bob (MD), Ph. D., RN) (MD (Bob), R. Ph., RN) Smith',
+                [], 'John (Bob (MD), Ph. D., RN) (MD (Bob), R.Ph., RN) Smith',
+                ['nickname' => 'Bob (Md), Ph. D., Rn Md (Bob), R.Ph., Rn'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John (MD [Bob], Ph. D., RN) (Pat [MD], R. Ph., RN) Smith',
+                [], 'John (MD [Bob], Ph.D., RN) (Pat [MD], R. Ph., RN) Smith',
+                ['nickname' => 'Md [Bob], Ph.D., Rn Pat [Md], R. Ph., Rn'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith «Bob (Internal Medicine), Ph. D., FACP» MPH',
+                ['«' => '»', '(' => ')'], 'John Smith «Bob (Internal Medicine), Ph.D., FACP» MPH',
+                ['middlename' => 'Smith Bob (Internal Medicine),', 'lastname' => 'Ph.D.,', 'suffix' => 'FACP» MPH', 'given_name' => 'John Smith Bob (Internal Medicine),', 'full_name' => 'John Smith Bob (Internal Medicine), Ph.D.,'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith 『Bob 『Internal Medicine』, Ph. D., FACP』 MPH',
+                ['『' => '』'], 'John Smith 『Bob 『Internal Medicine』, Ph.D., FACP』 MPH',
+                ['middlename' => 'Smith Bob 『Internal Medicine』,', 'lastname' => 'Ph.D.,', 'suffix' => 'FACP』 MPH', 'given_name' => 'John Smith Bob 『Internal Medicine』,', 'full_name' => 'John Smith Bob 『Internal Medicine』, Ph.D.,'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John «Bob (MD), Ph. D., RN» Smith',
+                ['«' => '»', '(' => ')'], 'John «Bob (MD), Ph. D., RN» Smith',
+                ['nickname' => 'Bob (Md), Ph. D., Rn'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith, (Bob (MD), Ph. D., RN), FACS',
+                [], 'John Smith, (Bob (MD), Ph.D., RN), FACS',
+                ['suffix' => 'FACS', 'nickname' => 'Bob (Md), Ph.D., Rn'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith (MD [Internal Medicine], Ph. D., FACP MPH',
+                [], 'John Smith (MD [Internal Medicine], Ph.D., FACP MPH',
+                ['initials' => 'M D', 'middlename' => 'Smith [Internal', 'lastname' => 'Medicine]', 'suffix' => 'PhD FACP MPH', 'given_name' => 'John Smith M D [Internal', 'full_name' => 'John Smith M D [Internal Medicine]'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith (MD (Bob), Ph. D., RN) MPH',
+                [], 'John Smith (MD (Bob), Ph.D., RN) MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Bob), Ph.D., Rn'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith [[MD (Internal Medicine), Ph. D., FACP]] MPH',
+                ['[[' => ']]', '(' => ')'], 'John Smith [[MD (Internal Medicine), Ph.D., FACP]] MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Internal Medicine), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith "MD (Internal Medicine), Ph. D., FACP" MPH',
+                [], 'John Smith "MD (Internal Medicine), Ph.D., FACP" MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md (Internal Medicine), Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith \'MD [Internal Medicine], Ph. D., FACP\' MPH',
+                [], 'John Smith \'MD [Internal Medicine], Ph.D., FACP\' MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md [Internal Medicine], Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+            ['John Smith <MD [Internal Medicine], Ph. D., FACP> MPH',
+                [], 'John Smith <MD [Internal Medicine], Ph.D., FACP> MPH',
+                ['suffix' => 'MPH', 'nickname' => 'Md [Internal Medicine], Ph.D., Facp'],
+                ['ambiguous' => false, 'notes' => []]],
+        ];
+        foreach ($fixtures as [$input, $delimiters, $source, $fields, $confidence]) {
+            $parser = (new Parser())->setNicknameDelimiters($delimiters);
+            $name = $parser->parse($input);
+            $this->assertSame(array_replace($common, $fields), $name->toArray(), $input);
+            $this->assertSame($source, $name->getSource(), $input);
+            $this->assertSame($confidence, $name->getConfidence(), $input);
+            $this->assertSame($confidence, Confidence::assess($input, nicknameDelimiters: $delimiters), $input);
+        }
+    }
+
+    public function testConfiguredCloserDoesNotProtectAWordOutsideTheMatchedSpan(): void
+    {
+        $input = 'John ~Bob Ph. D.';
+        $name = (new Parser())->setNicknameDelimiters(['~' => '.'])->parse($input);
+        $this->assertSame('John ~Bob Ph.D.', $name->getSource());
+        $this->assertSame([
+            'salutation' => '', 'firstname' => 'John', 'initials' => '', 'middlename' => '',
+            'lastname_prefix' => '', 'lastname' => '', 'suffix' => '',
+            'nickname' => 'Bob Ph.D', 'given_name' => 'John', 'full_name' => 'John',
+        ], $name->toArray());
+    }
+
+    public function testStandaloneConfidencePreservesCustomNicknameWords(): void
+    {
+        $language = new class extends English {
+            #[\Override]
+            public function getSuffixes(): array
+            {
+                return ['pema' => 'PeMa'] + parent::getSuffixes();
+            }
+        };
+        $delimiters = ['«' => '»'];
+        $parser = (new Parser([$language]))->setNicknameDelimiters($delimiters);
+        $input = 'john «bob pe. ma., md» smith';
+        $name = $parser->parse($input);
+        $expected = [
+            'ambiguous' => true,
+            'notes' => [
+                "'pe.' could be a name or a credential; input casing is uniform",
+                "'ma.,' could be a name or a credential; input casing is uniform",
+            ],
+        ];
+        $this->assertSame($expected, Confidence::assess($input, $parser->getSuffixes(), nicknameDelimiters: $delimiters));
+        $this->assertSame($expected, $name->getConfidence());
+        $this->assertSame($input, $name->getSource());
+    }
+
+    public function testUnmatchedOrUnconfiguredOpenerDoesNotBlockExistingJoin(): void
+    {
+        $suffixes = English::SUFFIXES;
+        $this->assertSame(
+            'John (Bob Ph.D., MD Smith',
+            SuffixMapper::joinSpacedCredentials('John (Bob Ph. D., MD Smith', $suffixes),
+        );
+        $this->assertSame(
+            'John (Bob Ph.D., MD) Smith',
+            SuffixMapper::joinSpacedCredentialsWithDelimiters('John (Bob Ph. D., MD) Smith', $suffixes, ['«' => '»']),
+        );
+        $this->assertSame(
+            'John (Bob Ph.D., MD) Smith',
+            SuffixMapper::joinSpacedCredentialsWithDelimiters('John (Bob Ph. D., MD) Smith', $suffixes, ['' => '']),
+        );
+        $this->assertSame(
+            'John O\'Brien Ph.D.',
+            SuffixMapper::joinSpacedCredentials('John O\'Brien Ph. D.', $suffixes),
+        );
+    }
+
+    public function testExistingTwoArgumentJoinSignatureRemainsOverridable(): void
+    {
+        $mapper = new class ([]) extends SuffixMapper {
+            #[\Override]
+            public static function joinSpacedCredentials(string $text, array $suffixes): string
+            {
+                return parent::joinSpacedCredentials($text, $suffixes);
+            }
+        };
+
+        $this->assertSame('Smith Ph.D.', $mapper::joinSpacedCredentials('Smith Ph. D.', English::SUFFIXES));
+    }
+
+    /**
      * @return array<string, array{string, array<string, string>}>
      */
     public static function initials(): array

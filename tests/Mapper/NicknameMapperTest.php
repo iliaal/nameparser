@@ -229,6 +229,17 @@ class NicknameMapperTest extends AbstractMapperTestCase
         ];
     }
 
+    public function testMultiTokenBoundsUseWholeMatchedOuterSpans(): void
+    {
+        $mapper = new NicknameMapper();
+        $parts = ['John', '(MD', '(Internal', 'Medicine),', 'Ph.', 'D.,', 'FACP)', '(Pat', 'MD)', '(single)', '(unclosed'];
+        $mapped = $mapper->mapWithSpanBounds($parts);
+        $this->assertSame([[1, 6], [7, 8]], $mapped['bounds']);
+        $this->assertEquals($mapper->mapKeepingTokenIndexes($parts), $mapped['parts']);
+        $custom = new NicknameMapper(['«' => '»', '[[' => ']]']);
+        $this->assertSame([[0, 4]], $custom->mapWithSpanBounds(['«Bob', '[[MD', 'Ph.', 'D.]]', 'RN»'])['bounds']);
+    }
+
     public function testUnclosedNestedDelimiterRestoresTheWholeNicknameSpan(): void
     {
         $mapper = $this->getMapper();

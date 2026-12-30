@@ -29,6 +29,9 @@ final class ApostropheCaseTest extends TestCase
         yield 'last letter' => ["Hawai'i", "Hawai'i"];
         yield 'last letter of an uppercase word' => ["KING'S", "King's"];
         yield 'last letter of a lowercase word' => ["don't", "Don't"];
+        // The typed case is the only sign that "Dall'O" needs its capital.
+        yield 'Italian surname, uppercase' => ["DALL'O", "Dall'o"];
+        yield 'Italian surname, lowercase' => ["dall'o", "Dall'o"];
         yield 'before a hyphen' => ["Eto'o-Smith", "Eto'o-Smith"];
         yield 'before a space' => ["DON'T STOP", "Don't Stop"];
         foreach (["'", '‘', '’'] as $quote) {
@@ -63,6 +66,7 @@ final class ApostropheCaseTest extends TestCase
             yield "typed capital after {$quote}" => ["Te{$quote}O", "Te{$quote}O"];
             yield "typed capital after a combining mark and {$quote}" => ["Te\u{301}{$quote}O", "Te\u{301}{$quote}O"];
         }
+        yield 'Italian surname, typed' => ["Dall'O", "Dall'O"];
         yield 'typed Cyrillic capital' => ["Мар'Яна", "Мар'Яна"];
         yield 'typed Cyrillic capital after one letter' => ["Д'Юма", "Д'Юма"];
         yield 'more letters after' => ["De'andre", "De'Andre"];

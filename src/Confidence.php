@@ -70,7 +70,7 @@ class Confidence
         } else {
             // Count the words as given; joining credentials makes fewer of them.
             self::assertOriginalTokenBudget($normalized, self::delimiters($nicknameDelimiters));
-            $normalized = SuffixMapper::joinSpacedCredentials($normalized, $suffixes ?? English::SUFFIXES);
+            $normalized = SuffixMapper::joinSpacedCredentialsWithDelimiters($normalized, $suffixes ?? English::SUFFIXES, self::delimiters($nicknameDelimiters));
         }
 
         if (! $validUtf8) {

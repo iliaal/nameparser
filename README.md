@@ -81,6 +81,12 @@ cases.
   capitalised continental particles (`"Jean DE Vries"`, `"Mary LE Blanc"`) no
   longer split into initials `D E` and `L E`. Irish `Ó`, `Ní`, `Nic`, `Uí`,
   `Ua`, and `Mhic` are in the default dictionary and render capitalised.
+- The Dutch `'t` belongs to the surname: `"Jan van 't Hoff"` has last name
+  `van 't Hoff`, and `"Sophie in 't Veld"` has `in 't Veld` (`aan`, `op`, and `uit`
+  work the same way before `'t`). `van't` in one word is a particle too, and a
+  curly apostrophe in these forms renders straight. `"'t Hooft"` on its own is a
+  surname without a first name. A multi-word nickname in single quotes after the
+  surname still pairs with the apostrophe of `'t`.
 - After a title, a lowercase particle before a capitalised one-word surname stays
   in the surname: `"Mr. de Vries"` and `"Dhr. van Dijk"` have no first name, while
   `"Mr. Van Truong"` keeps `Van`. `St.`, `Ó`, `Ní`, `Uí`, and `Mhic` stay in the
