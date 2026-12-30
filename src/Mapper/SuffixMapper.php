@@ -8,6 +8,7 @@ use Iliaal\NameParser\Part\AbstractPart;
 use Iliaal\NameParser\Part\Ignored;
 use Iliaal\NameParser\Part\Nickname;
 use Iliaal\NameParser\Part\Suffix;
+use Iliaal\NameParser\StructuralCommaSplitter;
 use Iliaal\NameParser\Text;
 
 /**
@@ -386,13 +387,27 @@ class SuffixMapper extends AbstractMapper
      * word needs its period unless it is all consonants: "Ph" is no name, but the
      * "Ed" of a configured EdD is. The first word of the text is never rewritten,
      * and only credentials may follow the pair in its comma segment: in
-     * "John PH D Smith" the letters are initials.
+     * "John PH D Smith" the letters are initials. Name-led multi-word nicknames in the space-form parser
+     * retain their literal words. Structural comma-tail readings are unchanged.
      *
      * @internal Shared by Parser and Confidence.
      *
      * @param  array<int|string, string>  $suffixes
      */
     public static function joinSpacedCredentials(string $text, array $suffixes): string
+    {
+        return self::joinSpacedCredentialsWithDelimiters($text, $suffixes, NicknameMapper::DEFAULT_DELIMITERS);
+    }
+
+    /**
+     * Same credential normalization using the caller's nickname delimiters.
+     *
+     * @internal Shared by Parser and Confidence.
+     *
+     * @param  array<int|string, string>  $suffixes
+     * @param  array<string, string>  $nicknameDelimiters
+     */
+    public static function joinSpacedCredentialsWithDelimiters(string $text, array $suffixes, array $nicknameDelimiters): string
     {
         // Skip names in which no word but the first could start one.
         if (preg_match('/[ ,](?:[^ ,]*\.|[^ ,aeiouy]+) /i', $text) !== 1) {
@@ -406,9 +421,14 @@ class SuffixMapper extends AbstractMapper
 
         $tokens = explode(' ', $text);
         $endsSegment = true;
+        $protectedSpaces = null;
+        $spaceAfter = strlen($text) - strlen($tokens[count($tokens) - 1]) - 1;
 
         // Work backwards: in "R. Ph. D." the "Ph." belongs to the credential after it.
         for ($i = count($tokens) - 2; $i >= 0; $i--) {
+            // Keep the original byte offset even after joining words to the right.
+            $space = $spaceAfter;
+            $spaceAfter -= strlen($tokens[$i]) + 1;
             $comma = strrpos($tokens[$i], ',');
             if ($i === 0 && $comma === false) {
                 break;
@@ -428,16 +448,102 @@ class SuffixMapper extends AbstractMapper
             if ($pattern !== null
                 && preg_match($pattern, $first . ' ' . $second) === 1
                 && self::isCredential($first . $second, $suffixes)) {
-                $tokens[$i] .= $next;
-                unset($tokens[$i + 1]);
+                $protectedSpaces ??= self::nicknameJoinBoundaries($text, $nicknameDelimiters, $suffixes, $pairs);
+                if (! isset($protectedSpaces[$space])) {
+                    $tokens[$i] .= $next;
+                    unset($tokens[$i + 1]);
 
-                continue;
+                    continue;
+                }
             }
 
             $endsSegment = self::isCredential(substr($next, 0, strcspn($next, ',')), $suffixes);
         }
 
         return implode(' ', $tokens);
+    }
+
+    /**
+     * Find original space offsets between words of matched multi-word nicknames.
+     * Inspect only when a credential pair would otherwise be joined. Use
+     * the parser's structural comma mask and nickname scanner so orphan
+     * openers and custom delimiters have their normal meaning.
+     *
+     * @param  array<string, string>  $nicknameDelimiters
+     * @param  array<int|string, string>  $suffixes
+     * @param  array<string, array<string, string>>  $pairs
+     * @return array<int, true>
+     */
+    private static function nicknameJoinBoundaries(string $text, array $nicknameDelimiters, array $suffixes, array $pairs): array
+    {
+        $delimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
+        if ($delimiters === [] || strpbrk($text, implode('', array_keys($delimiters))) === false
+            || ! mb_check_encoding($text, 'UTF-8')) {
+            return [];
+        }
+
+        // In a structural comma tail the same wrapped words can be an
+        // intentional credential run rather than a nickname. Leave those
+        // readings to the existing comma parser, including casing rules.
+        if (str_contains(StructuralCommaSplitter::mask($text, $delimiters), ',')) {
+            return [];
+        }
+
+        $trimmed = ltrim($text);
+        $position = strlen($text) - strlen($trimmed);
+        $words = [];
+        $starts = [];
+        foreach (explode(' ', rtrim($trimmed)) as $word) {
+            if ($word !== '') {
+                $starts[] = $position;
+                $words[] = $word;
+            }
+            $position += strlen($word) + 1;
+        }
+
+        $mapper = new NicknameMapper($delimiters);
+        $mapped = $mapper->mapWithSpanBounds($words);
+        if ($mapped['bounds'] === []) {
+            return [];
+        }
+
+        // The space-form parser maps a suffix tail before nicknames. A custom
+        // closer may itself be consumed as a credential. Require a complete
+        // span to survive that step before preventing a credential join.
+        $afterSuffix = (new self($suffixes, false, 2, $delimiters))->map($words);
+        $surviving = $mapper->mapWithSpanBounds($afterSuffix);
+        $originalCounts = [];
+        $survivingCounts = [];
+        foreach ($mapped['bounds'] as [$first, $last]) {
+            $span = implode(' ', array_slice($words, $first, $last - $first + 1));
+            $originalCounts[$span] = ($originalCounts[$span] ?? 0) + 1;
+        }
+        foreach ($surviving['bounds'] as [$first, $last]) {
+            $spanWords = array_slice($afterSuffix, $first, $last - $first + 1);
+            $span = implode(' ', array_filter($spanWords, is_string(...)));
+            $survivingCounts[$span] = ($survivingCounts[$span] ?? 0) + 1;
+        }
+
+        $protected = [];
+        foreach ($mapped['bounds'] as [$first, $last]) {
+            $span = implode(' ', array_slice($words, $first, $last - $first + 1));
+            if (($survivingCounts[$span] ?? 0) !== $originalCounts[$span]) {
+                continue;
+            }
+            // Decide from the first word of the outer span, not the opener of
+            // an inner span. A credential-led outer span retains its joins.
+            $part = $mapped['parts'][$first] ?? null;
+            $raw = $part instanceof Nickname ? $part->getValue() : '';
+            $key = Text::key($raw);
+            if ($key === '' || self::renderCredential($raw, $suffixes) !== null || isset($pairs[$key])) {
+                continue;
+            }
+            for ($index = $first; $index < $last; $index++) {
+                $protected[$starts[$index] + strlen($words[$index])] = true;
+            }
+        }
+
+        return $protected;
     }
 
     /**

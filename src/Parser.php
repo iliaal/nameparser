@@ -212,7 +212,7 @@ class Parser
         $this->assertInputTokenBudget($name);
 
         if (! $this->customMappers || $this->promotedDefaultMappers) {
-            $name = SuffixMapper::joinSpacedCredentials($name, $this->getSuffixes());
+            $name = SuffixMapper::joinSpacedCredentialsWithDelimiters($name, $this->getSuffixes(), $this->getNicknameDelimiters());
         }
 
         $plain = $this->parsePlainName($name);
