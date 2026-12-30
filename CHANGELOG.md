@@ -12,6 +12,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   matched wrapper split across surname and given-name segments:
   `(Kim Ph. D., MD) Min` again reads Min Kim with PhD MD suffixes. Intact
   nickname spans retain their original spaces.
+- Surname-first routing also preserves the original spaced credential inside a
+  surviving nested nickname: `(Kim [Bob Ph. D., MD] Jr.) Min` keeps
+  `Bob Ph. D., Md` as the nickname, without undoing joins for credentials
+  that cease to be wrapped after the surname split.
 
 ### Performance
 

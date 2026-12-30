@@ -217,6 +217,7 @@ class Parser
                 $this->getSuffixes(),
                 $this->getNicknameDelimiters(),
                 $this->surnameFirst ? $this->surnameFirstSplitIndex(...) : null,
+                $this->surnameFirst ? $this->surnameFirstGivenParts(...) : null,
             );
         }
 
@@ -399,11 +400,18 @@ class Parser
         }
 
         $uniformUpper = $this->isUniformUpperInput($surname . ' ' . $given);
-        $givenParts = count($tailSegments) > 1
+        return $this->parseSplitParts($surname, $this->givenSegmentParts($given, $tailSegments, $uniformUpper), $uniformUpper);
+    }
+
+    /**
+     * @param  list<string>  $tailSegments
+     * @return array<int, \Iliaal\NameParser\Part\AbstractPart|string>
+     */
+    private function givenSegmentParts(string $given, array $tailSegments, bool $uniformUpper): array
+    {
+        return count($tailSegments) > 1
             ? $this->splitCommaCredentials($tailSegments, $uniformUpper)
             : $this->tokenizeWords($given);
-
-        return $this->parseSplitParts($surname, $givenParts, $uniformUpper);
     }
 
     /**
@@ -576,7 +584,7 @@ class Parser
     }
 
     /**
-     * @param  list<string>  $tokens
+     * @param  array<int, \Iliaal\NameParser\Part\AbstractPart|string>  $tokens
      * @return array<int, \Iliaal\NameParser\Part\AbstractPart|string>
      */
     private function mapCommaSegmentSuffixes(array $tokens, bool $uniformUpper): array
@@ -1101,6 +1109,24 @@ class Parser
         $split = count($words) - count($taken[1]);
 
         return array_slice($words, $split) === $taken[1] ? $split : null;
+    }
+
+    /**
+     * Preview the given segment up to NicknameMapper. Splitting a wrapper may
+     * expose a structural comma, so use the normal comma and suffix path.
+     *
+     * @param  list<string>  $words
+     * @return array<int, \Iliaal\NameParser\Part\AbstractPart|string>
+     */
+    private function surnameFirstGivenParts(array $words, int $split): array
+    {
+        $given = implode(' ', array_slice($words, $split));
+        $uniformUpper = $this->isUniformUpperInput(implode(' ', $words));
+
+        return $this->mapCommaSegmentSuffixes(
+            $this->givenSegmentParts($given, $this->splitStructuralCommas($given), $uniformUpper),
+            $uniformUpper,
+        );
     }
 
     /**

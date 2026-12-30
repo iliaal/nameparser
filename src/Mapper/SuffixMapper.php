@@ -402,15 +402,22 @@ class SuffixMapper extends AbstractMapper
     /**
      * Same credential normalization using the caller's nickname delimiters.
      * The optional surname split returns the first given-name word index.
+     * Its preview returns the given segment after its first suffix scan.
      *
      * @internal Shared by Parser and Confidence.
      *
      * @param  array<int|string, string>  $suffixes
      * @param  array<string, string>  $nicknameDelimiters
      * @param  (callable(list<string>): ?int)|null  $surnameSplit
+     * @param  (callable(list<string>, int): PartArray)|null  $surnameGivenParts
      */
-    public static function joinSpacedCredentialsWithDelimiters(string $text, array $suffixes, array $nicknameDelimiters, ?callable $surnameSplit = null): string
-    {
+    public static function joinSpacedCredentialsWithDelimiters(
+        string $text,
+        array $suffixes,
+        array $nicknameDelimiters,
+        ?callable $surnameSplit = null,
+        ?callable $surnameGivenParts = null,
+    ): string {
         // Skip names in which no word but the first could start one.
         if (preg_match('/[ ,](?:[^ ,]*\.|[^ ,aeiouy]+) /i', $text) !== 1) {
             return $text;
@@ -450,7 +457,7 @@ class SuffixMapper extends AbstractMapper
             if ($pattern !== null
                 && preg_match($pattern, $first . ' ' . $second) === 1
                 && self::isCredential($first . $second, $suffixes)) {
-                $protectedSpaces ??= self::nicknameJoinBoundaries($text, $nicknameDelimiters, $suffixes, $pairs, $surnameSplit);
+                $protectedSpaces ??= self::nicknameJoinBoundaries($text, $nicknameDelimiters, $suffixes, $pairs, $surnameSplit, $surnameGivenParts);
                 if (! isset($protectedSpaces[$space])) {
                     $tokens[$i] .= $next;
                     unset($tokens[$i + 1]);
@@ -475,10 +482,17 @@ class SuffixMapper extends AbstractMapper
      * @param  array<int|string, string>  $suffixes
      * @param  array<string, array<string, string>>  $pairs
      * @param  (callable(list<string>): ?int)|null  $surnameSplit
+     * @param  (callable(list<string>, int): PartArray)|null  $surnameGivenParts
      * @return array<int, true>
      */
-    private static function nicknameJoinBoundaries(string $text, array $nicknameDelimiters, array $suffixes, array $pairs, ?callable $surnameSplit): array
-    {
+    private static function nicknameJoinBoundaries(
+        string $text,
+        array $nicknameDelimiters,
+        array $suffixes,
+        array $pairs,
+        ?callable $surnameSplit,
+        ?callable $surnameGivenParts,
+    ): array {
         $delimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
         if ($delimiters === [] || strpbrk($text, implode('', array_keys($delimiters))) === false
             || ! mb_check_encoding($text, 'UTF-8')) {
@@ -514,45 +528,159 @@ class SuffixMapper extends AbstractMapper
         // closer may itself be consumed as a credential. Require a complete
         // span to survive that step before preventing a credential join.
         $afterSuffix = (new self($suffixes, false, 2, $delimiters))->map($words);
-        $surviving = $mapper->mapWithSpanBounds($afterSuffix);
-        $originalCounts = [];
-        $survivingCounts = [];
-        foreach ($mapped['bounds'] as [$first, $last]) {
-            $span = implode(' ', array_slice($words, $first, $last - $first + 1));
-            $originalCounts[$span] = ($originalCounts[$span] ?? 0) + 1;
-        }
-        foreach ($surviving['bounds'] as [$first, $last]) {
-            $spanWords = array_slice($afterSuffix, $first, $last - $first + 1);
-            $span = implode(' ', array_filter($spanWords, is_string(...)));
-            $survivingCounts[$span] = ($survivingCounts[$span] ?? 0) + 1;
-        }
+        $bounds = self::survivingNameLedBounds($mapper, $words, $mapped, $afterSuffix, $suffixes, $pairs);
+        $outerBounds = $mapped['bounds'];
+        unset($mapped, $afterSuffix);
 
         $split = $surnameSplit === null ? null : $surnameSplit($words);
+        if ($split !== null) {
+            foreach ($outerBounds as [$first, $last]) {
+                if ($first >= $split || $split > $last) {
+                    continue;
+                }
+                // The split destroys this outer span. No join within it is
+                // protected unless an inner wrapper survives independently.
+                $wasProtected = false;
+                foreach ($bounds as $index => $bound) {
+                    if ($bound[0] === $first) {
+                        unset($bounds[$index]);
+                        $wasProtected = true;
+                        break;
+                    }
+                }
+                if ($wasProtected && $surnameSplit !== null && $surnameGivenParts !== null) {
+                    $givenWords = array_slice($words, $split);
+                    $givenMapped = $mapper->mapWithSpanBounds($givenWords);
+                    if ($givenMapped['bounds'] === []) {
+                        break;
+                    }
+                    $givenAfterSuffix = $surnameGivenParts($words, $split);
+
+                    // The split can expose structural commas that are then
+                    // removed. Match against the same separator-free tokens.
+                    $givenMaskedWords = explode(' ', StructuralCommaSplitter::mask(implode(' ', $givenWords), $delimiters));
+                    $givenBounds = self::survivingNameLedBounds(
+                        $mapper,
+                        $givenMaskedWords,
+                        $givenMapped,
+                        $givenAfterSuffix,
+                        $suffixes,
+                        $pairs,
+                        true,
+                    );
+                    if ($givenBounds === []) {
+                        break;
+                    }
+                    $givenCounts = self::nicknameSpanCounts($givenMaskedWords, $givenMapped['bounds'], true, true);
+                    unset($givenMapped, $givenAfterSuffix);
+
+                    // Preserve #111's credential classifications: the same
+                    // complete nickname must survive with the old joins too.
+                    // Omitting the preview gives precisely that old policy.
+                    $joined = self::joinSpacedCredentialsWithDelimiters($text, $suffixes, $delimiters, $surnameSplit);
+                    $joinedWords = array_values(array_filter(explode(' ', trim($joined)), static fn(string $word): bool => $word !== ''));
+                    $joinedSplit = $surnameSplit($joinedWords);
+                    if ($joinedSplit === null) {
+                        break;
+                    }
+                    $joinedAfterSuffix = $surnameGivenParts($joinedWords, $joinedSplit);
+                    $joinedMapped = $mapper->mapWithSpanBounds($joinedAfterSuffix);
+                    $joinedCounts = self::nicknameSpanCounts($joinedAfterSuffix, $joinedMapped['bounds'], compact: true);
+                    foreach ($givenBounds as [$innerFirst, $innerLast]) {
+                        if ($split + $innerLast > $last) {
+                            break;
+                        }
+                        $innerSpan = str_replace(' ', '', self::nicknameSpanText($givenMaskedWords, $innerFirst, $innerLast, true));
+                        if (($joinedCounts[$innerSpan] ?? 0) === $givenCounts[$innerSpan]) {
+                            $bounds[] = [$split + $innerFirst, $split + $innerLast];
+                        }
+                    }
+                }
+
+                break; // Non-overlapping outer spans cross at most one split.
+            }
+        }
+
         $protected = [];
-        foreach ($mapped['bounds'] as [$first, $last]) {
-            // Surname-first routing cuts the span into separate mapper inputs.
-            // A nickname would not survive that split, so retain credential joins.
-            if ($split !== null && $first < $split && $split <= $last) {
-                continue;
-            }
-            $span = implode(' ', array_slice($words, $first, $last - $first + 1));
-            if (($survivingCounts[$span] ?? 0) !== $originalCounts[$span]) {
-                continue;
-            }
-            // Decide from the first word of the outer span, not the opener of
-            // an inner span. A credential-led outer span retains its joins.
-            $part = $mapped['parts'][$first] ?? null;
-            $raw = $part instanceof Nickname ? $part->getValue() : '';
-            $key = Text::key($raw);
-            if ($key === '' || self::renderCredential($raw, $suffixes) !== null || isset($pairs[$key])) {
-                continue;
-            }
+        foreach ($bounds as [$first, $last]) {
             for ($index = $first; $index < $last; $index++) {
                 $protected[$starts[$index] + strlen($words[$index])] = true;
             }
         }
 
         return $protected;
+    }
+
+    /**
+     * @param  list<string>  $words
+     * @param  array{parts: PartArray, bounds: list<array{int, int}>}  $mapped
+     * @param  PartArray  $afterSuffix
+     * @param  array<int|string, string>  $suffixes
+     * @param  array<string, array<string, string>>  $pairs
+     * @return list<array{int, int}>
+     */
+    private static function survivingNameLedBounds(
+        NicknameMapper $mapper,
+        array $words,
+        array $mapped,
+        array $afterSuffix,
+        array $suffixes,
+        array $pairs,
+        bool $masked = false,
+    ): array {
+        $surviving = $mapper->mapWithSpanBounds($afterSuffix);
+        $originalCounts = self::nicknameSpanCounts($words, $mapped['bounds'], $masked);
+        $survivingCounts = self::nicknameSpanCounts($afterSuffix, $surviving['bounds']);
+        $bounds = [];
+        foreach ($mapped['bounds'] as [$first, $last]) {
+            $span = self::nicknameSpanText($words, $first, $last, $masked);
+            if (($survivingCounts[$span] ?? 0) !== $originalCounts[$span]) {
+                continue;
+            }
+            // A credential-led span retains its joins; nested openers do not
+            // override the first-word decision of a still-intact span.
+            $part = $mapped['parts'][$first] ?? null;
+            $raw = $part instanceof Nickname ? $part->getValue() : '';
+            $key = Text::key($raw);
+            if ($key !== '' && self::renderCredential($raw, $suffixes) === null && ! isset($pairs[$key])) {
+                $bounds[] = [$first, $last];
+            }
+        }
+
+        return $bounds;
+    }
+
+    /**
+     * @param  PartArray  $parts
+     * @param  list<array{int, int}>  $bounds
+     * @return array<string, int>
+     */
+    private static function nicknameSpanCounts(array $parts, array $bounds, bool $masked = false, bool $compact = false): array
+    {
+        $counts = [];
+        foreach ($bounds as [$first, $last]) {
+            $span = self::nicknameSpanText($parts, $first, $last, $masked);
+            if ($compact) {
+                $span = str_replace(' ', '', $span);
+            }
+            $counts[$span] = ($counts[$span] ?? 0) + 1;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @param  PartArray  $parts
+     */
+    private static function nicknameSpanText(array $parts, int $first, int $last, bool $masked): string
+    {
+        $span = implode(' ', array_filter(array_slice($parts, $first, $last - $first + 1), is_string(...)));
+
+        if ($masked) {
+            $span = str_replace(StructuralCommaSplitter::COMMA_PLACEHOLDER, ',', trim(preg_replace('/[ ,]+/', ' ', $span) ?? $span));
+        }
+
+        return $span;
     }
 
     /**
