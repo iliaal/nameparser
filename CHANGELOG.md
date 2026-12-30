@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- In surname-first mode, spaced credential normalization retains the joins in a
+  matched wrapper split across surname and given-name segments:
+  `(Kim Ph. D., MD) Min` again reads Min Kim with PhD MD suffixes. Intact
+  nickname spans retain their original spaces.
 - A name part that ends in an apostrophe and one letter keeps that letter lowercase:
   `Hawai'i`, `Eto'o` and `KING'S` gave `Hawai'I`, `Eto'O` and `King'S`. One letter
   before the apostrophe (`O'b`) or a typed capital (`Te'O`) still gives a capital.

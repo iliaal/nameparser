@@ -212,7 +212,12 @@ class Parser
         $this->assertInputTokenBudget($name);
 
         if (! $this->customMappers || $this->promotedDefaultMappers) {
-            $name = SuffixMapper::joinSpacedCredentialsWithDelimiters($name, $this->getSuffixes(), $this->getNicknameDelimiters());
+            $name = SuffixMapper::joinSpacedCredentialsWithDelimiters(
+                $name,
+                $this->getSuffixes(),
+                $this->getNicknameDelimiters(),
+                $this->surnameFirst ? $this->surnameFirstSplitIndex(...) : null,
+            );
         }
 
         $plain = $this->parsePlainName($name);
@@ -1107,6 +1112,23 @@ class Parser
             : implode(' ', $peeled) . ' ' . $surname;
 
         return [$segment, $tokens];
+    }
+
+    /**
+     * Resolve the same leading surname boundary used by the parser.
+     *
+     * @param  list<string>  $words
+     */
+    private function surnameFirstSplitIndex(array $words): ?int
+    {
+        $taken = $this->takeSurnameFirst($words);
+        if ($taken === null) {
+            return null;
+        }
+
+        $split = count($words) - count($taken[1]);
+
+        return array_slice($words, $split) === $taken[1] ? $split : null;
     }
 
     /**
