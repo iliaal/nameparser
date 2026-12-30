@@ -28,6 +28,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `'t Hooft, Gerard` renders last name `'t Hooft` instead of `'T Hooft`. A curly
   apostrophe in this particle renders straight.
 
+### Performance
+
+- For normalized input long enough to exceed the 65,536-token limit,
+  parser and confidence preflight count spaces and structural commas without
+  materializing token strings. A separator-count upper bound skips the scan
+  when exceeding the budget is impossible. Rejecting a generated malformed
+  import field containing 65,537 distinct comma-separated record labels
+  through standalone `Confidence::assess()` used 3,496 instead of 5,249,832
+  bytes of incremental peak PHP memory and 5.06 instead of 16.78 ms of CPU
+  time (69.8% less); `Parser::parse()` used 6.73 instead of 28.98 ms (76.8%
+  less). PHP 8.4.28, AMD EPYC 9V74 Linux x86-64, medians of seven alternating
+  process pairs. Ordinary-name controls showed no reliable change. All token
+  limits, name fields and confidence results are unchanged.
+
 ## [1.8.0] - 2026-12-28
 
 ### Changed
