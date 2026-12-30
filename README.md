@@ -459,6 +459,87 @@ while `Dr. Kim` has salutation `Dr.` and last name `Kim`. These examples use
 the default pipeline. For no-comma input, this fallback honors a custom
 `setMappers()` list; structural comma forms still use the dedicated sub-parsers.
 
+### Comparing two names
+
+`Iliaal\NameParser\Comparison\NameComparator` compares two person names and
+returns an `Agreement` together with the `Reason` list explaining why.
+
+With parsed `Name` objects:
+
+```php
+use Iliaal\NameParser\Comparison\NameComparator;
+use Iliaal\NameParser\Comparison\NameParts;
+use Iliaal\NameParser\Comparison\Reason;
+use Iliaal\NameParser\Parser;
+
+$parser = new Parser();
+$comparator = new NameComparator([['Bob', 'Robert']]);
+
+$result = $comparator->compare(
+    NameParts::fromName($parser->parse('Bob Miller')),
+    NameParts::fromName($parser->parse('MILLER, ROBERT LEE')),
+);
+
+$result->agreement;                      // Agreement::Same
+$result->has(Reason::Nickname);          // true
+$result->has(Reason::MiddleMissing);     // true
+```
+
+With separate parts already on hand:
+
+```php
+$result = $comparator->compare(
+    new NameParts(given: 'R.', surname: 'Miller', suffix: 'Jr.'),
+    new NameParts(given: 'Robert', surname: 'Miller', middle: 'Lee', suffix: 'II'),
+);
+
+$result->agreement; // Agreement::Possible
+$result->reasons;   // [Reason::FirstInitial, Reason::MiddleMissing, Reason::Suffix]
+```
+
+Every comparison returns one of four `Agreement` values:
+
+- `Agreement::Same` (`'same'`): the two names agree (for example, exact match,
+  case/accent folding, a listed nickname pair, a missing middle name or suffix,
+  or reordered compound surnames).
+- `Agreement::Possible` (`'possible'`): the names might belong to the same
+  person and should be checked by a human (for example, a first initial, a
+  partial surname, a spelling difference, `Jr` against `II`, or words placed in
+  different fields).
+- `Agreement::Different` (`'different'`): the names contradict each other;
+  `$result->reasons` lists only the contradicting reasons.
+- `Agreement::Unknown` (`'unknown'`): the names could not be compared (invalid
+  UTF-8 or a part over 1,024 bytes, a missing first name or surname, or no
+  writing script in common).
+
+| Reason | Value | Meaning |
+|---|---|---|
+| `Reason::Nickname` | `nickname` | First or middle names matched through a supplied nickname pair or a nickname field. |
+| `Reason::FirstInitial` | `first_initial` | One first name is an initial of the other. |
+| `Reason::MiddleInitial` | `middle_initial` | A middle name matched an initial on the other side. |
+| `Reason::MiddleMissing` | `middle_missing` | One side has no middle name, or extra middle words were left over. |
+| `Reason::MiddleName` | `middle_name` | Middle names contradict each other or appear in a different order. |
+| `Reason::KnownByMiddleName` | `known_by_middle_name` | One side's first name appears as a middle name on the other side. |
+| `Reason::FirstName` | `first_name` | First names do not match. |
+| `Reason::Surname` | `surname` | Surnames do not match. |
+| `Reason::SurnamePart` | `surname_part` | One surname's words are all contained in the other surname. |
+| `Reason::SurnameOrder` | `surname_order` | Both surnames have the same words in a different order. |
+| `Reason::WordPlacement` | `word_placement` | Both names contain the same words overall, placed in different fields. |
+| `Reason::Spelling` | `spelling` | Words are within edit distance (optimal string alignment). |
+| `Reason::Suffix` | `suffix` | Generational suffixes differ (`Jr` vs `II`, or lists that share one such as `Jr III` vs `Jr IV`, are `Possible`; other differences are `Different`). |
+| `Reason::SuffixMissing` | `suffix_missing` | Only one side carries a generational suffix. |
+| `Reason::MissingPart` | `missing_part` | First name or surname is empty after folding. |
+| `Reason::DifferentScripts` | `different_scripts` | The two names share no writing script (for example, Cyrillic against Latin). |
+| `Reason::Unreadable` | `unreadable` | A part is invalid UTF-8 or longer than 1,024 bytes. |
+
+Two warnings before relying on the result:
+
+- `Agreement::Same` is about names, not identity. Two different people can share
+  the same name; find the person by licence number, identifier, or birth date
+  first, and use name comparison to check whether the record agrees.
+- Nicknames come from the caller. No nickname list is shipped with the library;
+  pass the pairs you want to `new NameComparator($nicknames)`.
+
 ### Parsing limits
 
 `parse()` accepts at most 1,048,576 input bytes and 65,536 non-empty tokens.

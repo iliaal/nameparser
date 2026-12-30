@@ -6,6 +6,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Compare two parsed or pre-split person names with `NameComparator`, `NameParts`,
+  `Comparison`, `Agreement`, and `Reason` under `Iliaal\NameParser\Comparison`,
+  reporting whether two names agree, need review, differ, or could not be compared.
+
 ### Fixed
 
 - A name part that ends in an apostrophe and one letter keeps that letter lowercase:
