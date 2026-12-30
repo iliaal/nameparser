@@ -525,7 +525,7 @@ Every comparison returns one of four `Agreement` values:
 | `Reason::SurnamePart` | `surname_part` | One surname's words are all contained in the other surname. |
 | `Reason::SurnameOrder` | `surname_order` | Both surnames have the same words in a different order. |
 | `Reason::WordPlacement` | `word_placement` | Both names contain the same words overall, placed in different fields. |
-| `Reason::Spelling` | `spelling` | Words are within edit distance (optimal string alignment). |
+| `Reason::Spelling` | `spelling` | Words of five or more letters are within edit distance (optimal string alignment), or short given names differ by one added letter or by `c`/`k`, `i`/`y` or `s`/`z` (`Jon` and `John`, `Eric` and `Erik`). An added final `a` or `e` (`Paul` and `Paula`) does not count. |
 | `Reason::Suffix` | `suffix` | Generational suffixes differ (`Jr` vs `II`, or lists that share one such as `Jr III` vs `Jr IV`, are `Possible`; other differences are `Different`). |
 | `Reason::SuffixMissing` | `suffix_missing` | Only one side carries a generational suffix. |
 | `Reason::MissingPart` | `missing_part` | First name or surname is empty after folding. |

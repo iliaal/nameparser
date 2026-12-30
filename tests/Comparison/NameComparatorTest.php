@@ -208,11 +208,11 @@ final class NameComparatorTest extends TestCase
                 Agreement::Possible,
                 [Reason::Spelling],
             ],
-            'short non-latin mark difference stays different' => [
+            'short non-latin mark difference is spelling' => [
                 new NameParts("И\u{0306}он", 'Петров'),
                 new NameParts('Ион', 'Петров'),
-                Agreement::Different,
-                [Reason::FirstName],
+                Agreement::Possible,
+                [Reason::Spelling],
             ],
 
             // Folding: umlaut / Nordic dual forms
@@ -246,11 +246,11 @@ final class NameComparatorTest extends TestCase
                 Agreement::Possible,
                 [Reason::Spelling],
             ],
-            'short aake against ake without ring is different not same' => [
+            'short aake against ake without ring is spelling not same' => [
                 new NameParts('Aake', 'Lindholm'),
                 new NameParts('Ake', 'Lindholm'),
-                Agreement::Different,
-                [Reason::FirstName],
+                Agreement::Possible,
+                [Reason::Spelling],
             ],
             'short a-ring matches both aake and ake' => [
                 new NameParts('Åke', 'Lindholm'),
@@ -512,11 +512,11 @@ final class NameComparatorTest extends TestCase
                 Agreement::Different,
                 [Reason::FirstName],
             ],
-            'given joined words Joan N against Joann is different' => [
+            'given joined words Joan N against Joann is spelling not same' => [
                 new NameParts('Joan N.', 'Carter'),
                 new NameParts('Joann', 'Carter'),
-                Agreement::Different,
-                [Reason::FirstName],
+                Agreement::Possible,
+                [Reason::MiddleMissing, Reason::Spelling],
             ],
             'given joined words Mary E against Marye is different' => [
                 new NameParts('Mary E.', 'Carter'),
@@ -1068,11 +1068,53 @@ final class NameComparatorTest extends TestCase
             ],
 
             // near() exact boundaries
-            'near rejects 4-char word with distance 1' => [
+            'short given name with one added letter is spelling' => [
                 new NameParts('Alan', 'Brooks'),
                 new NameParts('Allan', 'Brooks'),
+                Agreement::Possible,
+                [Reason::Spelling],
+            ],
+            'short given names Jon and John are spelling' => [
+                new NameParts('Jon', 'Miller'),
+                new NameParts('John', 'Miller'),
+                Agreement::Possible,
+                [Reason::Spelling],
+            ],
+            'short given names Eric and Erik are spelling' => [
+                new NameParts('Eric', 'Miller'),
+                new NameParts('Erik', 'Miller'),
+                Agreement::Possible,
+                [Reason::Spelling],
+            ],
+            'short given names with another letter stay different' => [
+                new NameParts('Mark', 'Miller'),
+                new NameParts('Mary', 'Miller'),
                 Agreement::Different,
                 [Reason::FirstName],
+            ],
+            'short given name with added final a stays different' => [
+                new NameParts('Paul', 'Miller'),
+                new NameParts('Paula', 'Miller'),
+                Agreement::Different,
+                [Reason::FirstName],
+            ],
+            'short given name with added final e stays different' => [
+                new NameParts('Jan', 'Miller'),
+                new NameParts('Jane', 'Miller'),
+                Agreement::Different,
+                [Reason::FirstName],
+            ],
+            'two-letter given names stay different' => [
+                new NameParts('Al', 'Miller'),
+                new NameParts('Ali', 'Miller'),
+                Agreement::Different,
+                [Reason::FirstName],
+            ],
+            'short surnames with one added letter stay different' => [
+                new NameParts('Robert', 'Chan'),
+                new NameParts('Robert', 'Chang'),
+                Agreement::Different,
+                [Reason::Surname],
             ],
             'near accepts 5-char word with adjacent swap' => [
                 new NameParts('Brian', 'Brooks'),

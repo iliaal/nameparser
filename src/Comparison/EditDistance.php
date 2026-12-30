@@ -3,8 +3,8 @@
 namespace Iliaal\NameParser\Comparison;
 
 /**
- * Words under 5 characters collide too easily on unrelated names, and the length caps
- * keep banded edit distance fast on long input.
+ * Words under 5 characters collide too easily on unrelated names, so they only match through
+ * areNearGiven(). The length caps keep banded edit distance fast on long input.
  *
  * @internal
  */
@@ -14,6 +14,8 @@ final class EditDistance
     private const int MAX_CHARS = 64;
     private const int MIN_CHARS = 5;
     private const int TWO_EDIT_MIN_CHARS = 9;
+    private const int SHORT_MIN_CHARS = 3;
+    private const array SHORT_SWAPS = ['ck', 'iy', 'sz'];
 
     public static function areNear(FoldedWord $a, FoldedWord $b): bool
     {
@@ -26,6 +28,66 @@ final class EditDistance
         }
 
         return false;
+    }
+
+    /**
+     * Also accepts short given names that differ by one added letter (Jon, John) or by a letter
+     * commonly written for the other (Eric, Erik). Short surnames such as Chan and Chang are
+     * separate names, so this rule is not for them. An added final "a" or "e" often makes another
+     * name (Paul, Paula; Jan, Jane) and does not count.
+     */
+    public static function areNearGiven(FoldedWord $a, FoldedWord $b): bool
+    {
+        if (self::areNear($a, $b)) {
+            return true;
+        }
+
+        foreach ($a->forms() as $formA) {
+            foreach ($b->forms() as $formB) {
+                if (self::isShortVariant($formA, $formB)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function isShortVariant(string $a, string $b): bool
+    {
+        if (strlen($a) > self::MAX_BYTES || strlen($b) > self::MAX_BYTES) {
+            return false;
+        }
+
+        $short = mb_str_split($a, 1, 'UTF-8');
+        $long = mb_str_split($b, 1, 'UTF-8');
+        if (count($short) > count($long)) {
+            [$short, $long] = [$long, $short];
+        }
+
+        $length = count($short);
+        if ($length < self::SHORT_MIN_CHARS || $length >= self::MIN_CHARS || count($long) > $length + 1) {
+            return false;
+        }
+
+        $at = 0;
+        while ($at < $length && $short[$at] === $long[$at]) {
+            ++$at;
+        }
+
+        if (count($long) > $length) {
+            return array_slice($short, $at) === array_slice($long, $at + 1)
+                && ($at < $length || ! in_array($long[$at], ['a', 'e'], true));
+        }
+
+        if ($at === $length || array_slice($short, $at + 1) !== array_slice($long, $at + 1)) {
+            return false;
+        }
+
+        $pair = [$short[$at], $long[$at]];
+        sort($pair);
+
+        return in_array(implode('', $pair), self::SHORT_SWAPS, true);
     }
 
     private static function isWithinLimit(string $a, string $b): bool

@@ -66,7 +66,7 @@ final class GivenNameComparer
                     if ($matchInB !== null) {
                         array_splice($middleB, $matchInB, 1);
                     }
-                } elseif (EditDistance::areNear($a->first, $b->first)) {
+                } elseif (EditDistance::areNearGiven($a->first, $b->first)) {
                     $firstAgreement = Agreement::Possible;
                     $firstReasons = [Reason::Spelling];
                 } else {
@@ -204,7 +204,7 @@ final class GivenNameComparer
         }
 
         if (($mask & self::MASK_SPELLING) !== 0) {
-            return EditDistance::areNear($a, $b);
+            return EditDistance::areNearGiven($a, $b);
         }
 
         return false;

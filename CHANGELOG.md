@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- `NameComparator` reports short given names as `Possible` with `Reason::Spelling` when they
+  differ by one added letter or by `c`/`k`, `i`/`y` or `s`/`z`: `Jon` and `John`, `Sara` and
+  `Sarah`, `Eric` and `Erik` were `Different`. An added final `a` or `e` (`Paul` and `Paula`,
+  `Jan` and `Jane`) and short surnames stay `Different`.
+
 ## [1.9.0] - 2026-12-30
 
 ### Added
