@@ -6,6 +6,43 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Performance
+
+- For normalized input long enough to exceed the 65,536-token limit,
+  parser and confidence preflight count spaces and structural commas without
+  materializing token strings. A separator-count upper bound skips the scan
+  when exceeding the budget is impossible. Rejecting a generated malformed
+  import field containing 65,537 distinct comma-separated record labels
+  through standalone `Confidence::assess()` used 3,496 instead of 5,249,832
+  bytes of incremental peak PHP memory and 5.06 instead of 16.78 ms of CPU
+  time (69.8% less); `Parser::parse()` used 6.73 instead of 28.98 ms (76.8%
+  less). PHP 8.4.28, AMD EPYC 9V74 Linux x86-64, medians of seven alternating
+  process pairs. Ordinary-name controls showed no reliable change. All token
+  limits, name fields and confidence results are unchanged.
+
+## [1.9.1] - 2026-12-30
+
+### Changed
+
+- `NameComparator` reports short given names as `Possible` with `Reason::Spelling` when they
+  differ by one added letter or by `c`/`k`, `i`/`y` or `s`/`z`: `Jon` and `John`, `Sara` and
+  `Sarah`, `Eric` and `Erik` were `Different`. An added final `a` or `e` (`Paul` and `Paula`,
+  `Jan` and `Jane`) does not count, and the rule does not apply to surnames.
+
+### Fixed
+
+- `NameComparator` reports a first name and surname that changed places as `Possible` with
+  `Reason::WordPlacement` when the two first names are also close in spelling. `Marina Lee, Marian James`
+  against `Marian James, Marina Lee` was `Different`.
+
+## [1.9.0] - 2026-12-30
+
+### Added
+
+- Compare two parsed or pre-split person names with `NameComparator`, `NameParts`,
+  `Comparison`, `Agreement`, and `Reason` under `Iliaal\NameParser\Comparison`,
+  reporting whether two names agree, need review, differ, or could not be compared.
+
 ### Fixed
 
 - A name part that ends in an apostrophe and one letter keeps that letter lowercase:
@@ -27,20 +64,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   comma, as `van Horn Smith, FACS` does; they gave first names `'T` and `In`.
 - `'t Hooft, Gerard` renders last name `'t Hooft` instead of `'T Hooft`. A curly
   apostrophe in this particle renders straight.
-
-### Performance
-
-- For normalized input long enough to exceed the 65,536-token limit,
-  parser and confidence preflight count spaces and structural commas without
-  materializing token strings. A separator-count upper bound skips the scan
-  when exceeding the budget is impossible. Rejecting a generated malformed
-  import field containing 65,537 distinct comma-separated record labels
-  through standalone `Confidence::assess()` used 3,496 instead of 5,249,832
-  bytes of incremental peak PHP memory and 5.06 instead of 16.78 ms of CPU
-  time (69.8% less); `Parser::parse()` used 6.73 instead of 28.98 ms (76.8%
-  less). PHP 8.4.28, AMD EPYC 9V74 Linux x86-64, medians of seven alternating
-  process pairs. Ordinary-name controls showed no reliable change. All token
-  limits, name fields and confidence results are unchanged.
 
 ## [1.8.0] - 2026-12-28
 
@@ -492,7 +515,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `setWhitespace()` now trims the configured characters from the edges of the input.
 - `setMaxSalutationIndex()` larger than the token count no longer emits undefined-array-key warnings.
 
-[Unreleased]: https://github.com/iliaal/nameparser/compare/1.8.0...HEAD
+[Unreleased]: https://github.com/iliaal/nameparser/compare/1.9.1...HEAD
+[1.9.1]: https://github.com/iliaal/nameparser/compare/1.9.0...1.9.1
+[1.9.0]: https://github.com/iliaal/nameparser/compare/1.8.0...1.9.0
 [1.8.0]: https://github.com/iliaal/nameparser/compare/1.7.4...1.8.0
 [1.7.4]: https://github.com/iliaal/nameparser/compare/1.7.3...1.7.4
 [1.7.3]: https://github.com/iliaal/nameparser/compare/1.7.2...1.7.3
