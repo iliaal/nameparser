@@ -436,6 +436,115 @@ class SpacedCredentialTest extends TestCase
     }
 
     /**
+     * @return iterable<string, array{string, array<string, string>, ?string, bool, string, array<string, string>}>
+     */
+    public static function surnameSplitNestedNicknames(): iterable
+    {
+        $common = [
+            'salutation' => '', 'firstname' => 'Min', 'initials' => '', 'middlename' => '',
+            'lastname_prefix' => '', 'lastname' => 'Kim', 'suffix' => 'Jr', 'nickname' => 'Bob Ph. D., Md',
+            'given_name' => 'Min', 'full_name' => 'Min Kim',
+        ];
+        $case = static fn(string $input, array $overrides = [], ?string $source = null, array $delimiters = [], ?string $whitespace = null, bool $surnameFirst = true): array => [
+            $input, $delimiters, $whitespace, $surnameFirst, $source ?? $input, array_replace($common, $overrides),
+        ];
+
+        yield 'reviewed regression' => $case('(Kim [Bob Ph. D., MD] Jr.) Min');
+        yield 'title and outside credential' => $case('Dr. (Kim [Bob Ph. D., MD] Jr.) Min Ph. D.', [
+            'salutation' => 'Dr.', 'suffix' => 'Jr PhD',
+        ], 'Dr. (Kim [Bob Ph. D., MD] Jr.) Min Ph.D.');
+        yield 'all caps' => $case('(KIM [BOB PH. D., MD] JR.) MIN');
+        yield 'other credential' => $case('(Kim [Bob R. Ph., MD] Jr.) Min', ['nickname' => 'Bob R. Ph., Md']);
+        yield 'exposed comma' => $case('(Kim [Bob Ph. D., MD], Jr.) Min');
+        yield 'two inner nicknames' => $case('(Kim [Bob Ph. D., MD] [Pat Ph. D., MD] Jr.) Min', [
+            'nickname' => 'Bob Ph. D., Md Pat Ph. D., Md',
+        ]);
+        yield 'duplicate inner nicknames' => $case('(Kim [Bob Ph. D., MD] [Bob Ph. D., MD] Jr.) Min', [
+            'nickname' => 'Bob Ph. D., Md Bob Ph. D., Md',
+        ]);
+        yield 'three nested wrappers' => $case('(Kim [Bob {Pat Ph. D., MD}] Jr.) Min', ['nickname' => 'Bob {Pat Ph. D., Md}']);
+        yield 'custom multi-token delimiters' => $case('«Kim [[Bob Ph. D., MD]] Jr.» Min', [
+            'firstname' => 'Jr.»', 'middlename' => 'Min', 'suffix' => '',
+            'given_name' => 'Jr.» Min', 'full_name' => 'Jr.» Min Kim',
+        ], delimiters: ['«' => '»', '[[' => ']]']);
+        yield 'surviving adjacent nickname' => $case('(Kim [Bob Ph. D., MD] Jr.) Min [Bob Ph. D., MD]', [
+            'nickname' => 'Bob Ph. D., Md Bob Ph. D., Md',
+        ]);
+        yield 'adjacent credential-led nickname' => $case('(Kim [Bob Ph. D., MD] Jr.) Min [Do Ph. D., MD]', [
+            'nickname' => 'Bob Ph. D., Md Do Ph.D., Md',
+        ], '(Kim [Bob Ph. D., MD] Jr.) Min [Do Ph.D., MD]');
+        yield 'uniform casing with ambiguous credential' => $case('(KIM [BOB L. AC., MD] JR.) MIN', [
+            'nickname' => 'Bob L. Ac., Md',
+        ]);
+        yield 'configured whitespace' => $case("(Kim\t[Bob\tPh.\tD.,\tMD]\tJr.)\tMin", source: '(Kim [Bob Ph. D., MD] Jr.) Min', whitespace: " \t");
+        yield 'unsplit surname-first nickname' => $case('Smith (Kim [Bob Ph. D., MD] Jr.) Min', [
+            'lastname' => 'Smith', 'suffix' => '', 'nickname' => 'Kim [Bob Ph. D., Md] Jr.', 'full_name' => 'Min Smith',
+        ]);
+        yield 'western-order control' => $case('(Kim [Bob Ph. D., MD] Jr.) Min', [
+            'firstname' => '', 'lastname' => 'Min', 'suffix' => '', 'nickname' => 'Kim [Bob Ph. D., Md] Jr.',
+            'given_name' => '', 'full_name' => 'Min',
+        ], surnameFirst: false);
+        yield 'outside structural comma control' => $case('(Kim [Bob Ph. D., MD] Jr.) Min, RN', [
+            'suffix' => 'Jr RN', 'nickname' => 'Bob Ph.D., Md',
+        ], '(Kim [Bob Ph.D., MD] Jr.) Min, RN');
+        yield 'credential-led outer control' => $case('(MD [Bob Ph. D., MD] Jr.) Min', [
+            'lastname' => 'Md', 'nickname' => 'Bob Ph.D., Md', 'full_name' => 'Min Md',
+        ], '(MD [Bob Ph.D., MD] Jr.) Min');
+        yield 'credential-led inner control' => $case('(Kim [MD Ph. D., RN] Jr.) Min', [
+            'suffix' => 'MD PhD RN Jr', 'nickname' => '',
+        ], '(Kim [MD Ph.D., RN] Jr.) Min');
+        yield 'direct credential control' => $case('(Kim Ph. D., MD) Min', [
+            'suffix' => 'PhD MD', 'nickname' => '',
+        ], '(Kim Ph.D., MD) Min');
+        yield 'custom closer consumed by joined credential' => $case('(Kim ABBob Ph. D., MDB Jr.) Min', [
+            'firstname' => 'Jr.)', 'middlename' => 'Min', 'suffix' => 'PhD', 'nickname' => 'Bob Md',
+            'given_name' => 'Jr.) Min', 'full_name' => 'Jr.) Min Kim',
+        ], '(Kim ABBob Ph.D., MDB Jr.) Min', ['(' => ')', 'AB' => 'B']);
+        yield 'custom closer and a sibling credential outside the nickname' => $case('(Kim [Bob Ph. D., MD Ph. D., MDMD Jr.) Min', [
+            'firstname' => 'Mdmd', 'middlename' => 'Jr.) Min', 'suffix' => 'PhD', 'nickname' => 'Bob Ph. D.,',
+            'given_name' => 'Mdmd Jr.) Min', 'full_name' => 'Mdmd Jr.) Min Kim',
+        ], '(Kim [Bob Ph. D., MD Ph.D., MDMD Jr.) Min', ['(' => ')', '[' => 'MD']);
+        yield 'exposed comma and consumed custom nickname' => $case('[[Kim «BOB PH. D., MD» , Jr.]] Min', [
+            'suffix' => '«BOB PhD MD» Jr', 'nickname' => '',
+        ], '[[Kim «BOB PH.D., MD» , Jr.]] Min', ['«' => '»', '[[' => ']]']);
+        yield 'whitespace not collapsed by configuration' => $case('(Kim  [Bob  Ph.  D.,  MD]  Jr.)  Min', whitespace: "\t");
+    }
+
+    /**
+     * @param  array<string, string>  $delimiters
+     * @param  array<string, string>  $expected
+     */
+    #[DataProvider('surnameSplitNestedNicknames')]
+    public function testSurnameSplitRescansOnlySurvivingInnerNicknames(
+        string $input,
+        array $delimiters,
+        ?string $whitespace,
+        bool $surnameFirst,
+        string $source,
+        array $expected,
+    ): void {
+        $parser = (new Parser())->setSurnameFirst($surnameFirst)->setNicknameDelimiters($delimiters);
+        if ($whitespace !== null) {
+            $parser->setWhitespace($whitespace);
+        }
+        $name = $parser->parse($input);
+        $this->assertSame($expected, $name->toArray());
+        $this->assertSame($source, $name->getSource());
+
+        $parts = array_filter($expected, static fn(string $part): bool => $part !== '');
+        unset($parts['given_name'], $parts['full_name']);
+        $this->assertEquals($parts, $name->getAll());
+        if (isset($parts['nickname'])) {
+            $parts['nickname'] = '(' . $parts['nickname'] . ')';
+        }
+        $this->assertEquals($parts, $name->getAll(true));
+
+        $confidence = ['ambiguous' => false, 'notes' => []];
+        $this->assertSame($confidence, $name->getConfidence());
+        $this->assertSame($confidence, Confidence::assess($input, nicknameDelimiters: $delimiters, whitespace: $whitespace));
+    }
+
+    /**
      * Joining credentials must not hide words from the token limit.
      */
     public function testTokenLimitCountsTheWordsAsTyped(): void
