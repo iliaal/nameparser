@@ -5,6 +5,7 @@ namespace Tests\Iliaal\NameParser\Mapper;
 use Iliaal\NameParser\Language\English;
 use Iliaal\NameParser\Mapper\NicknameMapper;
 use Iliaal\NameParser\Mapper\SuffixMapper;
+use Iliaal\NameParser\Parser;
 use Iliaal\NameParser\Part\AbstractPart;
 use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\Lastname;
@@ -231,6 +232,31 @@ class SuffixMapperTest extends AbstractMapperTestCase
             self::canonicalParts([$first, $nickname, $last, new Suffix('MD', 'MD'), new Suffix('PhD', 'PhD')]),
             self::canonicalParts($mapped),
         );
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function loneLetterBeforeSurnameProvider(): array
+    {
+        return [
+            'after a title'       => ['Dr. John V. Smith Jr.', 'V.', 'Jr'],
+            'after two givens'    => ['Mary Ann V. Smith MD', 'V.', 'MD'],
+            'I'                   => ['Dr. John I. Smith MD', 'I.', 'MD'],
+            'X without a period'  => ['Mary Ann X Smith PhD', 'X', 'PhD'],
+            'before a numeral'    => ['John Quincy V Smith III', 'V', 'III'],
+            'after the surname'   => ['Dr. John Smith V Jr.', '', 'V Jr'],
+        ];
+    }
+
+    #[DataProvider('loneLetterBeforeSurnameProvider')]
+    public function testLoneLetterBeforeSurnameIsAnInitial(string $input, string $initials, string $suffix): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertSame($initials, $name->getInitials());
+        $this->assertSame('Smith', $name->getLastname());
+        $this->assertSame($suffix, $name->getSuffix());
     }
 
     public function testAmbiguousCredentialDecisionUsesProtectedUppercaseHook(): void

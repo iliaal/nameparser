@@ -12,6 +12,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `Smith, Mr. & Mrs. John, MD` and `Smith, Mr. & Mrs. John MD` gave one salutation
   `Mr. Mrs.` and no partner. They now read like `and`, so a title-only
   `Smith, Mr. & Mrs., MD` gives `Mr.`, as `Mr. and Mrs.` does.
+- A middle initial `I`, `V` or `X` stays an initial when a credential or generational
+  suffix follows the surname: `Dr. John V. Smith Jr.` gave suffix `V Jr` and no
+  initial, and `Mary Ann V. Smith MD` gave suffix `V MD`.
 - A title with no space after its period is read as a title: `Dr.John Smith` and
   `Smith, Dr.John` gave first name `Dr.John`, and `Dr.Smith, John` gave last name
   `Dr.Smith`. `getSource()` returns the form with the space.

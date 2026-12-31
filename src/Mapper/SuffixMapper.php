@@ -266,7 +266,9 @@ class SuffixMapper extends AbstractMapper
                     break;
                 }
 
-                if (! $this->canMapAtIndex($parts, $part, $k)) {
+                // Past a name, a lone I, V or X is a middle initial: "Mary Ann V. Smith MD".
+                if (($crossedBridge && $this->isLoneLetterKey($this->getKey($part)))
+                    || ! $this->canMapAtIndex($parts, $part, $k)) {
                     break;
                 }
 
@@ -989,8 +991,7 @@ class SuffixMapper extends AbstractMapper
         // segments and numeric ordinals retain the suffix reading.
         $key = $this->getKey($part);
         if ($this->reservedParts === 0
-            && mb_strlen($key, 'UTF-8') < 2
-            && preg_match('/\p{L}/u', $key) === 1
+            && $this->isLoneLetterKey($key)
             && $this->hasPrecedingNameToken($parts, $index)) {
             return false;
         }
@@ -1011,6 +1012,11 @@ class SuffixMapper extends AbstractMapper
         }
 
         return ! in_array($key, ['junior', 'senior'], true);
+    }
+
+    private function isLoneLetterKey(string $key): bool
+    {
+        return mb_strlen($key, 'UTF-8') < 2 && preg_match('/\p{L}/u', $key) === 1;
     }
 
     private function canSkipInterruptedTailAtIndex(int $index): bool
