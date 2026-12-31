@@ -22,6 +22,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- `NameComparator` skips the split/join search when all corresponding folded
+  words already match (including alternate spellings). Comparing 180 generated
+  multipart name pairs derived from the NPI test contacts used 49.7% less CPU
+  time (median paired reduction, 41.0–54.3% across seven alternating process
+  pairs on PHP 8.4.28, Linux x86-64), with identical agreement and reasons.
+  Unmatched or differently split words retain the existing matching rules.
+
 - For normalized input long enough to exceed the 65,536-token limit,
   parser and confidence preflight count spaces and structural commas without
   materializing token strings. A separator-count upper bound skips the scan

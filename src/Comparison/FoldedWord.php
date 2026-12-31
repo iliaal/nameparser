@@ -95,17 +95,22 @@ final readonly class FoldedWord
         if ($n === 0 || $m === 0) {
             return $n === $m;
         }
-        if ($n > self::MAX_SPLIT_WORDS || $m > self::MAX_SPLIT_WORDS) {
-            if ($n !== $m) {
-                return false;
-            }
+        if ($n === $m) {
+            // Each matching pair is already a valid one-word transition.
             foreach ($a as $i => $word) {
                 if (! $word->equals($b[$i])) {
-                    return false;
+                    break;
+                }
+                if ($i === $n - 1) {
+                    return true;
                 }
             }
-
-            return true;
+            if ($n === 1) {
+                return false;
+            }
+        }
+        if ($n > self::MAX_SPLIT_WORDS || $m > self::MAX_SPLIT_WORDS) {
+            return false;
         }
 
         $joinsB = [];
