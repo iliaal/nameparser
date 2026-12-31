@@ -366,6 +366,24 @@ final class NameComparatorTest extends TestCase
             ],
 
             // Surname rules
+            'surname same ordered words with alternate forms' => [
+                new NameParts('Elena', 'Müller Vega'),
+                new NameParts('Elena', 'Mueller Vega'),
+                Agreement::Same,
+                [],
+            ],
+            'surname same number of words with different join boundaries' => [
+                new NameParts('Elena', 'De La CruzGarcia'),
+                new NameParts('Elena', 'Dela Cruz Garcia'),
+                Agreement::Same,
+                [],
+            ],
+            'surname same number of words without a valid join' => [
+                new NameParts('Elena', 'De La CruzGarcia'),
+                new NameParts('Elena', 'Dela Cruz Rivera'),
+                Agreement::Different,
+                [Reason::Surname],
+            ],
             'surname equal when written together' => [
                 new NameParts('Elena', 'De La Cruz'),
                 new NameParts('Elena', 'Delacruz'),
@@ -505,6 +523,12 @@ final class NameComparatorTest extends TestCase
                 new NameParts('Aabbccddeeffgghhii', 'Carter'),
                 Agreement::Different,
                 [Reason::FirstName],
+            ],
+            'given same word count with different join boundaries' => [
+                new NameParts('Mary Anne BobJones', 'Carter'),
+                new NameParts('MaryAnne Bob Jones', 'Carter'),
+                Agreement::Same,
+                [],
             ],
             'given joined words Jo Ann against Joan N is different' => [
                 new NameParts('Jo Ann', 'Carter'),
