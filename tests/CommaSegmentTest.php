@@ -52,6 +52,11 @@ class CommaSegmentTest extends TestCase
             'terminal title-case ambiguous stays name' => ['Smith, Do', 'Do', '', 'Smith', ''],
             'sole junior is given name' => ['Smith, Junior', 'Junior', '', 'Smith', ''],
             'sole senior is given name' => ['Smith, Senior', 'Senior', '', 'Smith', ''],
+            'leading V initial before given' => ['Smith, V. John', 'John', '', 'Smith', ''],
+            'leading I initial before credential' => ['Smith, I. Mary MD', 'Mary', '', 'Smith', 'MD'],
+            'leading X initial before suffix' => ['Smith, X. Jr. John', 'John', '', 'Smith', 'Jr'],
+            'two initials, one roman' => ['Smith, V. J.', 'V.', '', 'Smith', ''],
+            'lone roman letter and credential' => ['Smith, V. MD', '', '', 'Smith', 'V MD'],
             'leading junior before given' => ['Smith, Junior Paul', 'Junior', 'Paul', 'Smith', ''],
             'generational junior after structured left' => ['Sir James Reynolds, Junior', 'James', '', 'Reynolds', 'Junior'],
         ];

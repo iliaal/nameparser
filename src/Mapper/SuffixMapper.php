@@ -1057,6 +1057,11 @@ class SuffixMapper extends AbstractMapper
                 break;
             }
 
+            // A lone I, V or X is an initial ("Smith, V. John"); credentials may follow it.
+            if ($this->isLoneLetterKey($key)) {
+                continue;
+            }
+
             $run[] = $k;
         }
 

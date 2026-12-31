@@ -15,6 +15,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A middle initial `I`, `V` or `X` stays an initial when a credential or generational
   suffix follows the surname: `Dr. John V. Smith Jr.` gave suffix `V Jr` and no
   initial, and `Mary Ann V. Smith MD` gave suffix `V MD`.
+- A leading initial `I`, `V` or `X` after the comma stays an initial: `Smith, V. John`
+  gave suffix `V` and no initial.
 - A title with no space after its period is read as a title: `Dr.John Smith` and
   `Smith, Dr.John` gave first name `Dr.John`, and `Dr.Smith, John` gave last name
   `Dr.Smith`. `getSource()` returns the form with the space.
