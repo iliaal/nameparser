@@ -207,6 +207,13 @@ class Parser
         // Custom mappers may hold their own curly delimiters, so they get the text as typed.
         if (! $this->customMappers || $this->promotedDefaultMappers) {
             $name = Text::straightenCurlyQuotes($name, $this->getNicknameDelimiters());
+            $name = GluedTitles::separate(
+                $name,
+                $this->getSalutations(),
+                $this->getSuffixes(),
+                $this->getConnectors(),
+                $this->getNicknameDelimiters(),
+            );
         }
 
         $this->assertInputTokenBudget($name);
