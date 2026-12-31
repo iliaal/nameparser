@@ -553,6 +553,7 @@ class Parser
             $this->mapCommaSegmentSuffixes(...),
             $this->isMemoizedCredentialRider(...),
             $this->getNicknameDelimiters(),
+            $this->getConnectors(),
         );
     }
 
@@ -817,7 +818,7 @@ class Parser
             $this->getWhitespace(),
             $this->getNicknameDelimiters(),
         )->setMappers([
-            SegmentParserFactory::newSuffixMapper($this->getSuffixes(), false, 1, $this->getNicknameDelimiters()),
+            SegmentParserFactory::newSuffixMapper($this->getSuffixes(), false, 1, $this->getNicknameDelimiters(), $this->getConnectors()),
             SegmentParserFactory::newNicknameMapper($this->getNicknameDelimiters()),
             SegmentParserFactory::newSalutationMapper(
                 $this->getSalutations(),
@@ -841,7 +842,7 @@ class Parser
                 $this->getLastnamePrefixes(),
             );
             $this->secondSegmentSuffixMappers = [
-                SegmentParserFactory::newSuffixMapper($this->getSuffixes(), true, 0, $this->getNicknameDelimiters()),
+                SegmentParserFactory::newSuffixMapper($this->getSuffixes(), true, 0, $this->getNicknameDelimiters(), $this->getConnectors()),
                 SegmentParserFactory::newSuffixMapper($this->getSuffixes(), true, 0, $this->getNicknameDelimiters()),
             ];
             $this->secondSegmentParser = SegmentParserFactory::newSegmentParser(

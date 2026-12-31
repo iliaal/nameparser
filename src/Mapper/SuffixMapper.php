@@ -16,6 +16,11 @@ use Iliaal\NameParser\Text;
  */
 class SuffixMapper extends AbstractMapper
 {
+    /**
+     * @var array<string, string>
+     */
+    private array $connectors;
+
     private ?bool $uniformUpperOverride = null;
 
     private bool $tailScanActive = false;
@@ -101,13 +106,17 @@ class SuffixMapper extends AbstractMapper
      * @param  array<string, string>  $nicknameDelimiters  lets the suffix scan
      *   leave closers and interior dictionary hits in multi-token nicknames
      *   for NicknameMapper instead of consuming them as credentials
+     * @param  array<string, string>  $connectors  honorific connectors a scan
+     *   must leave in place; empty keeps the English defaults
      */
     public function __construct(
         protected array $suffixes,
         protected bool $matchSinglePart = false,
         protected int $reservedParts = 2,
         array $nicknameDelimiters = [],
+        array $connectors = [],
     ) {
+        $this->connectors = $connectors === [] ? SalutationMapper::DEFAULT_CONNECTORS : $connectors;
         $this->spanDelimiters = Text::sanitizeNicknameDelimiters($nicknameDelimiters);
         $this->spanDelimiterBytes = implode('', array_merge(
             array_keys($this->spanDelimiters),
@@ -211,6 +220,11 @@ class SuffixMapper extends AbstractMapper
                     }
 
                     if ($this->isTailNoise($part)) {
+                        // Ahead of a name, "&" may join two titles; SalutationMapper needs it.
+                        if ($crossedBridge && isset($this->connectors[$this->getKey($part)])) {
+                            continue;
+                        }
+
                         $spanOpenerPrefix ??= $this->buildSpanOpenerPrefix($parts);
                         if ($this->isSpanTailToken($parts, $k, $spanOpenerPrefix)
                             || $this->isMappedNickname($parts, $k, $spanOpenerPrefix, $nicknameParts)) {

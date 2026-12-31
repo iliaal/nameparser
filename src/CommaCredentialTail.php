@@ -3,6 +3,7 @@
 namespace Iliaal\NameParser;
 
 use Iliaal\NameParser\Mapper\NicknameMapper;
+use Iliaal\NameParser\Mapper\SalutationMapper;
 use Iliaal\NameParser\Mapper\SuffixMapper;
 use Iliaal\NameParser\Part\AbstractPart;
 use Iliaal\NameParser\Part\Nickname;
@@ -16,6 +17,7 @@ final class CommaCredentialTail
      * @param  \Closure(list<string>, bool): array<int, AbstractPart|string>  $mapSuffixes  suffix-mapper ride for mixed segments
      * @param  \Closure(string): bool|null  $isCredentialRider  per-parse memoized rider test; Text::isCredentialTailRider() when null
      * @param  array<string, string>  $nicknameDelimiters  delimiters used by the given-name parser
+     * @param  array<string, string>  $connectors  honorific connectors to keep between two words
      */
     public function __construct(
         private array $suffixes,
@@ -23,6 +25,7 @@ final class CommaCredentialTail
         private \Closure $mapSuffixes,
         private ?\Closure $isCredentialRider = null,
         private array $nicknameDelimiters = NicknameMapper::DEFAULT_DELIMITERS,
+        private array $connectors = SalutationMapper::DEFAULT_CONNECTORS,
     ) {}
 
     /**
@@ -180,7 +183,7 @@ final class CommaCredentialTail
         $filtered = [];
 
         foreach ($parts as $index => $part) {
-            if (is_string($part) && Text::isCredentialTailNoise($part)) {
+            if (is_string($part) && Text::isCredentialTailNoise($part) && ! $this->joinsWords($parts, $index)) {
                 $nicknameParts ??= (new NicknameMapper($this->nicknameDelimiters))
                     ->mapKeepingTokenIndexes($parts);
                 if (! (($nicknameParts[$index] ?? null) instanceof Nickname)) {
@@ -192,6 +195,25 @@ final class CommaCredentialTail
         }
 
         return $filtered;
+    }
+
+    /**
+     * A connector between two words may join two titles ("Mr. & Mrs.").
+     *
+     * @param  array<int, AbstractPart|string>  $parts
+     */
+    private function joinsWords(array $parts, int $index): bool
+    {
+        $part = $parts[$index];
+        $previous = $parts[$index - 1] ?? null;
+        $next = $parts[$index + 1] ?? null;
+
+        return is_string($part)
+            && isset($this->connectors[Text::key($part)])
+            && is_string($previous)
+            && is_string($next)
+            && Text::letters($previous) !== ''
+            && Text::letters($next) !== '';
     }
 
     /**

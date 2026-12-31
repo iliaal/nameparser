@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `&` between two titles survives a credential in comma form:
+  `Smith, Mr. & Mrs. John, MD` and `Smith, Mr. & Mrs. John MD` gave one salutation
+  `Mr. Mrs.` and no partner. They now read like `and`, so a title-only
+  `Smith, Mr. & Mrs., MD` gives `Mr.`, as `Mr. and Mrs.` does.
 - A title with no space after its period is read as a title: `Dr.John Smith` and
   `Smith, Dr.John` gave first name `Dr.John`, and `Dr.Smith, John` gave last name
   `Dr.Smith`. `getSource()` returns the form with the space.

@@ -75,18 +75,21 @@ final class SegmentParserFactory
     /**
      * @param  array<int|string, string>  $suffixes
      * @param  array<string, string>  $delimiters
+     * @param  array<string, string>  $connectors
      */
     public static function newSuffixMapper(
         array $suffixes,
         bool $matchSinglePart,
         int $reservedParts,
         array $delimiters,
+        array $connectors = [],
     ): SuffixMapper {
         return new SuffixMapper(
             $suffixes,
             $matchSinglePart,
             $reservedParts,
             $delimiters,
+            $connectors,
         );
     }
 

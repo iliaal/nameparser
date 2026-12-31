@@ -2,6 +2,8 @@
 
 namespace Tests\Iliaal\NameParser;
 
+use Iliaal\NameParser\ConnectorsInterface;
+use Iliaal\NameParser\Language\English;
 use Iliaal\NameParser\Name;
 use Iliaal\NameParser\Parser;
 use Iliaal\NameParser\Part\Ignored;
@@ -128,6 +130,44 @@ class JointSalutationTest extends TestCase
         $this->assertSame('Jose', $name->getFirstname());
         $this->assertSame('MD', $name->getSuffix());
         $this->assertSame('Smith Jones', (new Parser())->parse('Smith & Jones, Bob')->getLastname());
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function ampersandCommaCredentialProvider(): array
+    {
+        return [
+            'credential after a comma'  => ['Smith, Mr. & Mrs. John, MD'],
+            'credential in the segment' => ['Smith, Mr. & Mrs. John MD'],
+            'both'                      => ['Smith, Mr. & Mrs. John MD, PhD'],
+            'titles before the surname' => ['Mr. & Mrs. Smith MD, John'],
+        ];
+    }
+
+    #[DataProvider('ampersandCommaCredentialProvider')]
+    public function testCommaCredentialDoesNotDropAmpersand(string $input): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertSame(['Mr.', 'Mrs.'], $name->getSalutations());
+        $this->assertSame('John', $name->getFirstname());
+        $this->assertSame('Smith', $name->getLastname());
+    }
+
+    public function testCommaCredentialDoesNotDropCustomSymbolConnector(): void
+    {
+        $language = new class extends English implements ConnectorsInterface {
+            public function getConnectors(): array
+            {
+                return ['+' => 'and'];
+            }
+        };
+        $parser = new Parser([$language]);
+
+        foreach (['Smith, Mr. + Mrs. John, MD', 'Smith, Mr. + Mrs. John MD'] as $input) {
+            $this->assertSame(['Mr.', 'Mrs.'], $parser->parse($input)->getSalutations(), $input);
+        }
     }
 
     public function testSalutationGroupsKeepCustomNormalizationOrderAndSpacing(): void
