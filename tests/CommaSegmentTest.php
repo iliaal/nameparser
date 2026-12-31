@@ -57,6 +57,9 @@ class CommaSegmentTest extends TestCase
             'leading X initial before suffix' => ['Smith, X. Jr. John', 'John', '', 'Smith', 'Jr'],
             'two initials, one roman' => ['Smith, V. J.', 'V.', '', 'Smith', ''],
             'lone roman letter and credential' => ['Smith, V. MD', '', '', 'Smith', 'V MD'],
+            'lone roman letter, nickname and credential' => ['Smith, V. "Bob" MD', '', '', 'Smith', 'V MD'],
+            'lone roman letter, credential and nickname' => ['Smith, V. MD (Bob)', '', '', 'Smith', 'V MD'],
+            'lone roman letter, nickname and all-caps given' => ['Smith, V. (Bob) JOHN', 'John', '', 'Smith', 'V'],
             'leading junior before given' => ['Smith, Junior Paul', 'Junior', 'Paul', 'Smith', ''],
             'generational junior after structured left' => ['Sir James Reynolds, Junior', 'James', '', 'Reynolds', 'Junior'],
         ];

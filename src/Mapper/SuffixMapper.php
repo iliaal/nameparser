@@ -192,6 +192,8 @@ class SuffixMapper extends AbstractMapper
         $candidateIndexes = [];
         $mappedSuffix = false;
         $crossedBridge = false;
+        /** @var list<int> $crossedIndexes */
+        $crossedIndexes = [];
         $spanOpenerPrefix = null;
         $nicknameParts = null;
         $this->tailScanActive = true;
@@ -250,6 +252,7 @@ class SuffixMapper extends AbstractMapper
                     }
 
                     $crossedBridge = true;
+                    $crossedIndexes[] = $k;
 
                     continue;
                 }
@@ -267,8 +270,15 @@ class SuffixMapper extends AbstractMapper
                 }
 
                 // Past a name, a lone I, V or X is a middle initial: "Mary Ann V. Smith MD".
-                if (($crossedBridge && $this->isLoneLetterKey($this->getKey($part)))
-                    || ! $this->canMapAtIndex($parts, $part, $k)) {
+                if ($crossedIndexes !== [] && $this->isLoneLetterKey($this->getKey($part))) {
+                    if ($this->holdsNameToken($parts, $crossedIndexes, $nicknameParts)) {
+                        break;
+                    }
+
+                    $crossedIndexes = [];
+                }
+
+                if (! $this->canMapAtIndex($parts, $part, $k)) {
                     break;
                 }
 
@@ -1037,6 +1047,8 @@ class SuffixMapper extends AbstractMapper
     {
         /** @var list<int> $run */
         $run = [];
+        /** @var list<int> $letters */
+        $letters = [];
         $count = count($parts);
         $k = 0;
 
@@ -1057,27 +1069,56 @@ class SuffixMapper extends AbstractMapper
                 break;
             }
 
-            // A lone I, V or X is an initial ("Smith, V. John"); credentials may follow it.
             if ($this->isLoneLetterKey($key)) {
+                $letters[] = $k;
+
                 continue;
             }
 
             $run[] = $k;
         }
 
-        if ($run === []) {
+        if ($run === [] && $letters === []) {
             return [];
         }
 
+        $hasWord = false;
+        $uniformUpper = null;
+        /** @var list<int> $names */
+        $names = [];
         for (; $k < $count; $k++) {
             $part = $parts[$k];
 
             if (is_string($part) && ! $this->isSuffix($part)) {
-                return $run;
+                if ($letters === []) {
+                    return $run;
+                }
+
+                $hasWord = true;
+                if (! $this->isTailNoise($part)) {
+                    // A word that may itself be a credential, like "JOHN" in mixed input, proves no name.
+                    $uniformUpper ??= $this->isUniformUpperContext($parts, $this->uniformUpperOverride);
+                    if ($uniformUpper || ! $this->isUnknownCredentialCandidate($part)) {
+                        $names[] = $k;
+                    }
+                }
             }
         }
 
-        return [];
+        if (! $hasWord) {
+            return [];
+        }
+
+        // Ahead of a name, a lone I, V or X is an initial ("Smith, V. John"), not a credential.
+        $nicknameParts = null;
+        if ($this->holdsNameToken($parts, $names, $nicknameParts)) {
+            return $run;
+        }
+
+        $run = array_merge($run, $letters);
+        sort($run);
+
+        return $run;
     }
 
     /**
@@ -1202,6 +1243,31 @@ class SuffixMapper extends AbstractMapper
                 $nicknameParts ??= (new NicknameMapper($this->spanDelimiters))->mapKeepingTokenIndexes($parts);
 
                 return ($nicknameParts[$index] ?? null) instanceof Nickname;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether any of these words is left once NicknameMapper has taken its spans.
+     *
+     * @param  PartArray  $parts
+     * @param  list<int>  $indexes
+     * @param  PartArray|null  $nicknameParts
+     */
+    private function holdsNameToken(array $parts, array $indexes, ?array &$nicknameParts): bool
+    {
+        // Without delimiters there are no nickname spans to set aside.
+        if ($this->spanDelimiters === []) {
+            return $indexes !== [];
+        }
+
+        $nicknameParts ??= (new NicknameMapper($this->spanDelimiters))->mapKeepingTokenIndexes($parts);
+
+        foreach ($indexes as $index) {
+            if (is_string($nicknameParts[$index] ?? null)) {
+                return true;
             }
         }
 

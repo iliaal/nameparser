@@ -259,6 +259,30 @@ class SuffixMapperTest extends AbstractMapperTestCase
         $this->assertSame($suffix, $name->getSuffix());
     }
 
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function loneLetterBeforeNicknameProvider(): array
+    {
+        return [
+            'double quotes' => ['Robert Smith V "Bob" MD', 'Bob', 'V MD'],
+            'parentheses'   => ['Robert Smith V (Bob) MD', 'Bob', 'V MD'],
+            'single quotes' => ["Robert Smith V 'Bob' MD", 'Bob', 'V MD'],
+            'brackets'      => ['Robert Smith V [Bob] Jr.', 'Bob', 'V Jr'],
+            'two words'     => ['Robert Smith V "Big Bob" MD', 'Big Bob', 'V MD'],
+        ];
+    }
+
+    #[DataProvider('loneLetterBeforeNicknameProvider')]
+    public function testNicknameIsNotTheNameAfterALoneLetter(string $input, string $nickname, string $suffix): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertSame('Smith', $name->getLastname());
+        $this->assertSame($nickname, $name->getNickname());
+        $this->assertSame($suffix, $name->getSuffix());
+    }
+
     public function testAmbiguousCredentialDecisionUsesProtectedUppercaseHook(): void
     {
         $mapper = new class (['do' => 'Doctor of Osteopathy'], true, 0) extends SuffixMapper {
