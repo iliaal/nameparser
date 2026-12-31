@@ -20,6 +20,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - A title with no space after its period is read as a title: `Dr.John Smith` and
   `Smith, Dr.John` gave first name `Dr.John`, and `Dr.Smith, John` gave last name
   `Dr.Smith`. `getSource()` returns the form with the space.
+- `Ms.N’Diaye` with a curly apostrophe is read like `Ms.N'Diaye`, as title `Ms.` and
+  surname `N’Diaye`. It gave first name `Ms.N’Diaye`, because `Ms.N` was taken for
+  the credential MSN.
 - In surname-first mode, spaced credential normalization retains the joins in a
   matched wrapper split across surname and given-name segments:
   `(Kim Ph. D., MD) Min` again reads Min Kim with PhD MD suffixes. Intact
