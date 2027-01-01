@@ -20,6 +20,12 @@ class ProfessionalCredentialTest extends TestCase
             'BSN', 'CNA', 'CNM', 'CPNP', 'DNP', 'LVN', 'PMHNP', 'PMHNP-BC', 'RN-BC', 'WHNP',
             'CADC', 'LCMHC', 'LCPC', 'LISW', 'LPCC', 'MFT',
             'OTD', 'RDH', 'RDN', 'RRT',
+            'MBBS', 'MBChB', 'MBBCh', 'MBBChir', 'BMBS', 'BMBCh', 'CCFP',
+            'ACNP', 'ACNP-BC', 'AGACNP', 'AGACNP-BC', 'AGNP', 'AGNP-C', 'AGPCNP-BC',
+            'ANP-BC', 'ANP-C', 'APNP', 'CNS-BC', 'CPNP-PC', 'CRNFA', 'RNFA', 'DNAP',
+            'LCSW-C', 'LGSW', 'LSCSW', 'LCMFT', 'LMFTA', 'LMHCA', 'LCAS', 'LCDC',
+            'LPCA', 'LPC-S', 'LISW-S', 'CCC-A', 'BCBA-D', 'BCPS', 'BPharm', 'RPA-C', 'MPAS',
+            'DHSc', 'IBCLC', 'CDCES',
         ];
         foreach ($credentials as $credential) {
             yield $credential => [$credential];
@@ -64,6 +70,7 @@ class ProfessionalCredentialTest extends TestCase
         yield 'MEd' => ['Med'];
         yield 'COTA' => ['Cota'];
         yield 'AuD' => ['Aud'];
+        yield 'OBE' => ['Obe'];
     }
 
     #[DataProvider('nameLikeCredentials')]
@@ -73,6 +80,28 @@ class ProfessionalCredentialTest extends TestCase
 
         $this->assertSame('Jane', $name->getFirstname());
         $this->assertSame($surname, $name->getLastname());
+        $this->assertSame('', $name->getSuffix());
+    }
+
+    /**
+     * Credentials left out because a title and two initials spell them.
+     *
+     * @return iterable<string, array{string, string}>
+     */
+    public static function titlesBeforeInitials(): iterable
+    {
+        yield 'MRCP' => ['Mr.C.P. Smith', 'Mr.'];
+        yield 'FRCS' => ['Fr.C.S. Smith', 'Fr.'];
+        yield 'MSPT' => ['Ms.P.T. Smith', 'Ms.'];
+    }
+
+    #[DataProvider('titlesBeforeInitials')]
+    public function testTitleBeforeInitialsIsNotACredential(string $input, string $title): void
+    {
+        $name = (new Parser())->parse($input);
+
+        $this->assertSame($title, $name->getSalutation());
+        $this->assertSame('Smith', $name->getLastname());
         $this->assertSame('', $name->getSuffix());
     }
 }
