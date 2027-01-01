@@ -92,9 +92,11 @@ final class GluedTitles
      */
     private static function countTitles(string $word, array $salutations, array $suffixes): int
     {
-        // "Dr.PH" and "Dr.PH/MPH" are credentials.
+        // "Dr.PH" and "Dr.PH/MPH" are credentials. strcspn() matches single bytes, so
+        // the en dash is replaced first: its first byte also starts the "’" in "Ms.N’Diaye".
+        $joined = str_replace("\u{2013}", '-', $word);
         if (isset($suffixes[Text::key($word)])
-            || isset($suffixes[Text::key(substr($word, 0, strcspn($word, "/-\u{2013}")))])) {
+            || isset($suffixes[Text::key(substr($joined, 0, strcspn($joined, '/-')))])) {
             return 0;
         }
 
