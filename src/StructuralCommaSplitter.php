@@ -203,7 +203,9 @@ final class StructuralCommaSplitter
         $openQuotes = [];
         /** @var list<list<int>> $pendingCommas comma offsets per open span */
         $pendingCommas = [];
-        /** @var array<int, true> $mask */
+        // Each comma enters exactly one span and is committed at most once.
+        // A packed list avoids a position-keyed hash table and a second key list.
+        /** @var list<int> $mask */
         $mask = [];
         $trackedCommas = 0;
 
@@ -222,7 +224,7 @@ final class StructuralCommaSplitter
                         array_pop($openQuotes);
                     }
                     foreach (array_pop($pendingCommas) ?? [] as $pos) {
-                        $mask[$pos] = true;
+                        $mask[] = $pos;
                     }
 
                     ++$i;
@@ -269,7 +271,7 @@ final class StructuralCommaSplitter
             return $name;
         }
 
-        foreach (array_keys($mask) as $pos) {
+        foreach ($mask as $pos) {
             $name[$pos] = self::COMMA_PLACEHOLDER;
         }
 

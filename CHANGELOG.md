@@ -57,6 +57,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   process pairs. Ordinary-name controls showed no reliable change. All token
   limits, name fields and confidence results are unchanged.
 
+- When masking commas with single-byte nickname delimiters, store committed
+  offsets in a packed list rather than a position-keyed hash table and a second
+  list of its keys. Input copying still happens only after the scan. Parsing
+  synthetic malformed import fields containing 16,384 or 32,768 commas in one
+  matched nickname used 51–52% less incremental peak PHP memory; a nested
+  nickname variant used 60–61% less (PHP 8.4.28, medians of seven alternating
+  process pairs). Unmatched wrappers and unshielded commas retain their
+  existing behavior.
+
 ## [1.9.1] - 2026-12-30
 
 ### Changed
