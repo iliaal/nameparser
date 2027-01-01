@@ -78,7 +78,9 @@ final class NameFolder
         // J.R. are two initials, JR is a suffix. Use the last field that
         // contributed words and ignore trailing separators discarded by foldWords().
         $lastGiven = $middle === [] ? $parts->given : $parts->middle;
-        $endsInInitials = preg_match('/\p{L}\.\s*\p{L}\p{M}*+[^\p{L}\p{M}\p{Nd}]*\z/u', $lastGiven) === 1;
+        $endsInInitials = count($allGiven) > 1
+            && str_contains($lastGiven, '.')
+            && preg_match('/\p{L}\.\s*\p{L}\p{M}*+[^\p{L}\p{M}\p{Nd}]*\z/u', $lastGiven) === 1;
         if (count($allGiven) > 1 && ! $endsInInitials && SuffixComparer::isEmbedded($allGiven[array_key_last($allGiven)])) {
             $suffixWords[] = array_pop($allGiven);
         }
@@ -107,6 +109,17 @@ final class NameFolder
      */
     public static function foldWords(string $text): array
     {
+        // Plain ASCII words separated by single spaces need only ASCII lowercasing.
+        if ($text === '') {
+            return [];
+        }
+        if (preg_match('/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*\z/', $text) === 1) {
+            $words = [];
+            foreach (explode(' ', strtolower($text)) as $token) {
+                $words[] = new FoldedWord($token, $token);
+            }
+            return $words;
+        }
         $lower = mb_strtolower($text, 'UTF-8');
         $cleaned = str_replace(self::STRIPPED_PUNCTUATION, '', $lower);
         $tokens = preg_split('/[^\p{L}\p{M}\p{Nd}]+/u', $cleaned, -1, PREG_SPLIT_NO_EMPTY);
