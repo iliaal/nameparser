@@ -41,6 +41,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- `NameComparator` folds fields made of ASCII letters and digits, or such
+  words separated by single spaces, by splitting and lowercasing them
+  directly. Empty fields return no words immediately, and the check for
+  trailing dotted given-name initials runs only when the given name has more
+  than one folded word and the field contains a period. On PHP 8.4.27 with
+  CLI OPcache enabled and JIT disabled, comparisons of eight ordinary name
+  pairs took 21.89 ms instead of 29.58 ms
+  (-26.0% time; median of seven interleaved runs).
+
 - `NameComparator` skips the split/join search when all corresponding folded
   words already match (including alternate spellings). Comparing 180 generated
   multipart name pairs derived from the NPI test contacts used 49.7% less CPU
