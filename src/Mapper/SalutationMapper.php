@@ -204,8 +204,7 @@ class SalutationMapper extends AbstractMapper
             // Connectors require a title on both sides and do not consume the title budget.
             if (is_string($part)
                 && isset($this->connectors[$this->getKey($part)])
-                && $mapped !== []
-                && end($mapped) instanceof Salutation
+                && $this->lastTitleOrWord($mapped) instanceof Salutation
                 && ($hasSpanDelimiters === false
                     || ! $this->hasMatchedNicknameInRange($parts, $input, $consumed, $nicknameParts, $hasSpanDelimiters))) {
                 $next = $input + $consumed;
@@ -244,7 +243,7 @@ class SalutationMapper extends AbstractMapper
 
             // A final colliding title may be the only surname: "Mr. and Mrs. Lord".
             if (isset(self::NAME_COLLIDING_KEYS[$this->getKey($current)])
-                && ($this->requireRemainder || end($mapped) instanceof Salutation)) {
+                && ($this->requireRemainder || $this->lastTitleOrWord($mapped) instanceof Salutation)) {
                 $remainderState ??= $this->analyzeRemainder($parts, $input + $consumed);
 
                 if ($remainderState[0] < $input + $consumed) {
@@ -261,6 +260,23 @@ class SalutationMapper extends AbstractMapper
             array_merge($mapped, array_slice($parts, $input)),
             count($mapped),
         );
+    }
+
+    /**
+     * The last mapped entry, looking past dashes: "Prof. Dr. - Lord" ends in a title.
+     *
+     * @param  PartArray  $mapped
+     */
+    private function lastTitleOrWord(array $mapped): AbstractPart|string|null
+    {
+        for ($i = count($mapped) - 1; $i >= 0; $i--) {
+            $part = $mapped[$i];
+            if (! is_string($part) || ! Text::isDash($part)) {
+                return $part;
+            }
+        }
+
+        return null;
     }
 
     /**

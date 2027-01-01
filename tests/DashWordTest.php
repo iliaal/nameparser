@@ -85,6 +85,41 @@ class DashWordTest extends TestCase
         $this->assertEquals($expected, (new Parser([new English(), new German()]))->parse($input)->getAll());
     }
 
+    /**
+     * A dash between the titles and a title-like surname keeps that surname.
+     *
+     * @return array<string, array{string, array<string, string>}>
+     */
+    public static function titledSurnameProvider(): array
+    {
+        return [
+            'two titles and a credential'  => ['Prof. Dr. - Lord MD', ['salutation' => 'Prof. Dr.', 'lastname' => 'Lord', 'suffix' => 'MD']],
+            'joint title and a generation' => ['Mr. and Mrs. - Lord Jr.', ['salutation' => 'Mr. and Mrs.', 'lastname' => 'Lord', 'suffix' => 'Jr']],
+            'two dashes'                   => ['Prof. Dr. -- Lord', ['salutation' => 'Prof. Dr.', 'lastname' => 'Lord']],
+            'one title and an en dash'     => ['Dr. – Lord', ['salutation' => 'Dr.', 'lastname' => 'Lord']],
+            'repeated title word'          => ['Lord Lord -- Lord MD', ['salutation' => 'Lord Lord', 'lastname' => 'Lord', 'suffix' => 'MD']],
+            'Dame'                         => ['Dr. and Mrs. – Dame Esq.', ['salutation' => 'Dr. and Mrs.', 'lastname' => 'Dame', 'suffix' => 'Esq']],
+            'Pastor'                       => ["Dr. & Dr. \u{2212} Pastor PhD", ['salutation' => 'Dr. and Dr.', 'lastname' => 'Pastor', 'suffix' => 'PhD']],
+            'Master'                       => ['Dr. & Dr. — Master MD', ['salutation' => 'Dr. and Dr.', 'lastname' => 'Master', 'suffix' => 'MD']],
+            'Hon'                          => ['Dr. and Mrs. - Hon III', ['salutation' => 'Dr. and Mrs.', 'lastname' => 'Hon', 'suffix' => 'III']],
+            'dash before the connector'    => ['Mr. - and Mrs. Lord', ['salutation' => 'Mr. and Mrs.', 'lastname' => 'Lord']],
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $expected
+     */
+    #[DataProvider('titledSurnameProvider')]
+    public function testDashAfterTitlesKeepsATitledSurname(string $input, array $expected): void
+    {
+        $this->assertEquals($expected, (new Parser())->parse($input)->getAll());
+
+        // The same as without the dash.
+        $plain = (string) preg_replace('/ [-\x{2013}\x{2014}\x{2212}]+(?= )/u', '', $input);
+        $this->assertNotSame($input, $plain);
+        $this->assertEquals((new Parser())->parse($plain)->getAll(), (new Parser())->parse($input)->getAll());
+    }
+
     public function testSurnameFirstOrder(): void
     {
         $parser = (new Parser())->setSurnameFirst(true);
