@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- `NameComparator` keeps dotted given-name initials such as `J.R.` as initials
+  when the middle field contributes no words or the field ends in ignored
+  punctuation. Previously, they could be mistaken for generational suffixes.
+
 - `&` between two titles survives a credential in comma form:
   `Smith, Mr. & Mrs. John, MD` and `Smith, Mr. & Mrs. John MD` gave one salutation
   `Mr. Mrs.` and no partner. They now read like `and`, so a title-only
