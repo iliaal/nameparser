@@ -66,7 +66,8 @@ final class NameFolder
             return null;
         }
 
-        $allGiven = [...$given, ...self::foldWords($parts->middle)];
+        $middle = self::foldWords($parts->middle);
+        $allGiven = [...$given, ...$middle];
         $first = $allGiven[0];
         $suffixWords = self::foldWords($parts->suffix);
 
@@ -74,9 +75,10 @@ final class NameFolder
             $suffixWords[] = array_pop($surname);
         }
 
-        // J.R. are two initials, JR is a suffix.
-        $lastGiven = trim($parts->middle) === '' ? $parts->given : $parts->middle;
-        $endsInInitials = preg_match('/\p{L}\.\s*\p{L}\p{M}*+\.?\s*\z/u', $lastGiven) === 1;
+        // J.R. are two initials, JR is a suffix. Use the last field that
+        // contributed words and ignore trailing separators discarded by foldWords().
+        $lastGiven = $middle === [] ? $parts->given : $parts->middle;
+        $endsInInitials = preg_match('/\p{L}\.\s*\p{L}\p{M}*+[^\p{L}\p{M}\p{Nd}]*\z/u', $lastGiven) === 1;
         if (count($allGiven) > 1 && ! $endsInInitials && SuffixComparer::isEmbedded($allGiven[array_key_last($allGiven)])) {
             $suffixWords[] = array_pop($allGiven);
         }

@@ -52,6 +52,13 @@ class GluedTitleTest extends TestCase
             'on both sides of the comma' => ['Prof.Smith, Dr.John', 'Prof. Smith, Dr. John', ['salutation' => 'Prof. Dr.'] + $john],
             'title that is also a name' => ['Lord.Ashcroft', 'Lord. Ashcroft', ['salutation' => 'Lord', 'lastname' => 'Ashcroft']],
             'name that is also a degree' => ['DR.VI NGUYEN', 'DR. VI NGUYEN', ['salutation' => 'Dr.', 'firstname' => 'Vi', 'lastname' => 'Nguyen']],
+            'straight apostrophe' => ["Ms.N'Diaye", "Ms. N'Diaye", ['salutation' => 'Ms.', 'lastname' => "N'Diaye"]],
+            'curly apostrophe' => ['Ms.N’Diaye', 'Ms. N’Diaye', ['salutation' => 'Ms.', 'lastname' => 'N’Diaye']],
+            'curly apostrophe in a first name' => ['Ms.N’Golo Smith', 'Ms. N’Golo Smith', ['salutation' => 'Ms.', 'firstname' => 'N’Golo', 'lastname' => 'Smith']],
+            'curly apostrophe after the comma' => ['Smith, Dr.Ph’ung', 'Smith, Dr. Ph’ung', ['salutation' => 'Dr.', 'firstname' => 'Ph’Ung', 'lastname' => 'Smith']],
+            'curly apostrophe before a hyphen' => ['Ms.N’Diaye-Smith', 'Ms. N’Diaye-Smith', ['salutation' => 'Ms.', 'lastname' => 'N’Diaye-Smith']],
+            'opening curly quote as an apostrophe' => ['Ms.N‘Diaye', 'Ms. N‘Diaye', ['salutation' => 'Ms.', 'lastname' => 'N‘Diaye']],
+            'non-breaking hyphen' => ["Ms.N\u{2011}Diaye Smith", "Ms. N\u{2011}Diaye Smith", ['salutation' => 'Ms.', 'firstname' => "N\u{2011}Diaye", 'lastname' => 'Smith']],
             'before a nickname' => ['Dr.John (Mr.Bob) Smith', 'Dr. John (Mr.Bob) Smith', ['salutation' => 'Dr.', 'nickname' => 'Mr.Bob'] + $john],
         ];
     }
