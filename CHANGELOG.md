@@ -27,6 +27,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Ms.N’Diaye` with a curly apostrophe is read like `Ms.N'Diaye`, as title `Ms.` and
   surname `N’Diaye`. It gave first name `Ms.N’Diaye`, because `Ms.N` was taken for
   the credential MSN.
+- The English dictionary knows 42 more clinical credentials, for example `MBBS`,
+  `MBChB`, `ANP-BC` and `LCSW-C`: `Jane Doe MBBS` gave last name `Mbbs` and middle
+  name `Doe`; it now gives last name `Doe` and suffix `MBBS`.
 - In surname-first mode, spaced credential normalization retains the joins in a
   matched wrapper split across surname and given-name segments:
   `(Kim Ph. D., MD) Min` again reads Min Kim with PhD MD suffixes. Intact
