@@ -100,12 +100,113 @@ final class NameFolderFastPathTest extends TestCase
         self::assertSame($suffix, $folded->suffix);
     }
 
+    public function testOnlyTheGeneralInputsAndEligibleInitialsUseExpensiveFolding(): void
+    {
+        $code = <<<'PHP_CODE'
+            namespace Iliaal\NameParser\Comparison;
+
+            function recordFoldingCall(string $name): void
+            {
+                $GLOBALS['foldingCalls'][$name] = ($GLOBALS['foldingCalls'][$name] ?? 0) + 1;
+            }
+
+            /**
+             * @param mixed ...$args
+             */
+            function mb_strtolower(mixed ...$args): string
+            {
+                recordFoldingCall('general');
+                /** @var string $result */
+                $result = \mb_strtolower(...$args);
+
+                return $result;
+            }
+
+            function preg_match(string $pattern, string $subject, mixed &$matches = null, int $flags = 0, int $offset = 0): int|false
+            {
+                if (str_contains($pattern, '\\p{L}\\.\\s*\\p{L}')) {
+                    recordFoldingCall('initials');
+                }
+
+                return \preg_match($pattern, $subject, $matches, $flags, $offset);
+            }
+
+            spl_autoload_register(static function (string $class): void {
+                $prefix = 'Iliaal\\NameParser\\';
+                if (str_starts_with($class, $prefix)) {
+                    require 'src/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
+                }
+            });
+
+            $words = [
+                '',
+                'ABC',
+                'abc',
+                '0123456789',
+                'Mary JANE Watson 09',
+                ' John',
+                'John ',
+                'John  Smith',
+                "John\tSmith",
+                "John\nSmith",
+                'Anne-Marie',
+                'José',
+            ];
+            $names = [
+                [new NameParts('John', 'Smith', 'Jane', 'MD')],
+                [new NameParts('J.R.', 'Smith', '', 'MD')],
+                [new NameParts('John JR', 'Smith', '', 'MD')],
+                [new NameParts('John J.R.', 'Smith', '', 'MD')],
+                [new NameParts('John', 'Smith', 'J.R.', 'MD')],
+                [new NameParts('John', 'Smith', 'JR', 'MD')],
+            ];
+
+            $results = ['words' => [], 'initials' => []];
+            foreach ($words as $word) {
+                $GLOBALS['foldingCalls'] = [];
+                NameFolder::foldWords($word);
+                $results['words'][] = $GLOBALS['foldingCalls']['general'] ?? 0;
+            }
+            foreach ($names as [$name]) {
+                $GLOBALS['foldingCalls'] = [];
+                NameFolder::foldName($name);
+                $results['initials'][] = $GLOBALS['foldingCalls']['initials'] ?? 0;
+            }
+            echo json_encode($results, JSON_THROW_ON_ERROR);
+            PHP_CODE;
+
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'error_reporting=E_ALL', '-r', $code],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            dirname(__DIR__, 2),
+        );
+        if (! is_resource($process)) {
+            self::fail('Unable to start the folding instrumentation process.');
+        }
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $status = proc_close($process);
+
+        self::assertSame('', $stderr);
+        self::assertSame(0, $status, $stdout);
+        self::assertSame(
+            json_encode([
+                'words' => [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+                'initials' => [0, 0, 0, 1, 1, 0],
+            ], JSON_THROW_ON_ERROR),
+            $stdout,
+        );
+    }
+
     public function testEveryByteMatchesTheGeneralFoldingPath(): void
     {
         // A trailing comma forces the Unicode folding path without adding a word.
         for ($byte = 0; $byte < 256; ++$byte) {
             $c = chr($byte);
-            foreach ([$c, 'Ab' . $c, $c . 'Ab', 'Ab ' . $c . ' 09'] as $text) {
+            foreach ([$c, 'Ab' . $c, $c . 'Ab', 'Ab' . $c . 'Cd', 'Ab ' . $c . ' 09'] as $text) {
                 self::assertEquals(
                     NameFolder::foldWords($text . ','),
                     NameFolder::foldWords($text),

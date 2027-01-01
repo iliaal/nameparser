@@ -9,9 +9,35 @@ declare(strict_types=1);
  *
  * Runs a differential comparison and then seven interleaved timed runs per
  * revision plus one warmup. Use taskset to pin the process to a CPU.
+ * Workers run with CLI OPcache enabled and preserve the parent process's JIT
+ * settings; each timed worker reports the settings it actually uses.
  */
 
 $head = dirname(__DIR__);
+
+function benchWorkerCommand(string $root, ?string $mode = null): array
+{
+    $cmd = [
+        PHP_BINARY,
+        '-d', 'opcache.enable=1',
+        '-d', 'opcache.enable_cli=1',
+    ];
+    foreach (['opcache.jit', 'opcache.jit_buffer_size'] as $setting) {
+        $value = ini_get($setting);
+        if ($value !== false) {
+            $cmd[] = '-d';
+            $cmd[] = $setting . '=' . $value;
+        }
+    }
+    $cmd[] = __FILE__;
+    $cmd[] = '--worker';
+    $cmd[] = $root;
+    if ($mode !== null) {
+        $cmd[] = $mode;
+    }
+
+    return $cmd;
+}
 
 function benchLoad(string $root): void
 {
@@ -164,6 +190,25 @@ if (($argv[1] ?? '') === '--worker') {
         echo base64_encode(benchDifferential());
         exit;
     }
+    $status = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+    if (! is_array($status) || ! ($status['opcache_enabled'] ?? false) || ini_get('opcache.enable_cli') !== '1') {
+        fwrite(STDERR, "The benchmark requires CLI OPcache to be available and enabled.\n");
+        exit(1);
+    }
+    $jit = $status['jit'] ?? [];
+    echo json_encode(sprintf(
+        'PHP %s; opcache.enable=%s; opcache.enable_cli=%s; opcache active=%s; opcache.jit=%s; opcache.jit_buffer_size=%s; JIT enabled=%s; JIT on=%s',
+        PHP_VERSION,
+        ini_get('opcache.enable'),
+        ini_get('opcache.enable_cli'),
+        $status['opcache_enabled'] ? 'yes' : 'no',
+        ini_get('opcache.jit'),
+        ini_get('opcache.jit_buffer_size'),
+        ($jit['enabled'] ?? false) ? 'yes' : 'no',
+        ($jit['on'] ?? false) ? 'yes' : 'no',
+    )), "\n";
+    fflush(STDOUT);
+
     while (($line = fgets(STDIN)) !== false) {
         [$name, $iterations] = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
         $start = hrtime(true);
@@ -238,7 +283,7 @@ mkdir($tmp . '/base');
 $roots = ['base' => $tmp . '/base', 'head' => $head];
 $diff = [];
 foreach ($roots as $side => $root) {
-    $diff[$side] = base64_decode(benchRun([PHP_BINARY, __FILE__, '--worker', $root, '--differential']), true);
+    $diff[$side] = base64_decode(benchRun(benchWorkerCommand($root, '--differential')), true);
     if ($diff[$side] === false) {
         throw new RuntimeException('Invalid differential output');
     }
@@ -262,7 +307,7 @@ if (($argv[2] ?? '') === '--differential-only') {
 
 foreach ($roots as $side => $root) {
     $p = proc_open(
-        [PHP_BINARY, __FILE__, '--worker', $root],
+        benchWorkerCommand($root),
         [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
     );
@@ -300,6 +345,14 @@ $median = static function (array $values): float {
 };
 
 echo 'Base ', $commit, '; PHP ', PHP_VERSION, '; ', PHP_OS_FAMILY, "\n";
+foreach ($workers as $side => $worker) {
+    $environment = fgets($worker[1][1]);
+    if ($environment === false) {
+        throw new RuntimeException('Worker failed: ' . stream_get_contents($worker[1][2]));
+    }
+    echo ucfirst((string) $side), ' worker: ', json_decode($environment, true, 512, JSON_THROW_ON_ERROR), "\n";
+}
+echo PHP_EOL;
 echo "| Workload | Base ms, median [min-max] | Head ms, median [min-max] | Change |\n";
 echo "|---|---|---|---|\n";
 foreach ($workloads as $name => $iterations) {

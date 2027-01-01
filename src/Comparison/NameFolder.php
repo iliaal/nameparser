@@ -8,6 +8,9 @@ namespace Iliaal\NameParser\Comparison;
 final class NameFolder
 {
     private const int MAX_BYTES = 1024;
+    private const string PLAIN_WORD_SEPARATOR = ' ';
+    private const string PLAIN_WORDS_PATTERN = '/^[A-Za-z0-9]+(?:'
+        . self::PLAIN_WORD_SEPARATOR . '[A-Za-z0-9]+)*\z/';
 
     /**
      * @var list<string>
@@ -113,9 +116,9 @@ final class NameFolder
         if ($text === '') {
             return [];
         }
-        if (preg_match('/^[A-Za-z0-9]+(?: [A-Za-z0-9]+)*\z/', $text) === 1) {
+        if (preg_match(self::PLAIN_WORDS_PATTERN, $text) === 1) {
             $words = [];
-            foreach (explode(' ', strtolower($text)) as $token) {
+            foreach (explode(self::PLAIN_WORD_SEPARATOR, strtolower($text)) as $token) {
                 $words[] = new FoldedWord($token, $token);
             }
             return $words;
