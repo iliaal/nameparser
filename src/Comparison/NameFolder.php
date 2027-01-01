@@ -8,6 +8,9 @@ namespace Iliaal\NameParser\Comparison;
 final class NameFolder
 {
     private const int MAX_BYTES = 1024;
+    private const string PLAIN_WORD_SEPARATOR = ' ';
+    private const string PLAIN_WORDS_PATTERN = '/^[A-Za-z0-9]+(?:'
+        . self::PLAIN_WORD_SEPARATOR . '[A-Za-z0-9]+)*\z/';
 
     /**
      * @var list<string>
@@ -78,7 +81,9 @@ final class NameFolder
         // J.R. are two initials, JR is a suffix. Use the last field that
         // contributed words and ignore trailing separators discarded by foldWords().
         $lastGiven = $middle === [] ? $parts->given : $parts->middle;
-        $endsInInitials = preg_match('/\p{L}\.\s*\p{L}\p{M}*+[^\p{L}\p{M}\p{Nd}]*\z/u', $lastGiven) === 1;
+        $endsInInitials = count($allGiven) > 1
+            && str_contains($lastGiven, '.')
+            && preg_match('/\p{L}\.\s*\p{L}\p{M}*+[^\p{L}\p{M}\p{Nd}]*\z/u', $lastGiven) === 1;
         if (count($allGiven) > 1 && ! $endsInInitials && SuffixComparer::isEmbedded($allGiven[array_key_last($allGiven)])) {
             $suffixWords[] = array_pop($allGiven);
         }
@@ -107,6 +112,17 @@ final class NameFolder
      */
     public static function foldWords(string $text): array
     {
+        // Plain ASCII words separated by single spaces need only ASCII lowercasing.
+        if ($text === '') {
+            return [];
+        }
+        if (preg_match(self::PLAIN_WORDS_PATTERN, $text) === 1) {
+            $words = [];
+            foreach (explode(self::PLAIN_WORD_SEPARATOR, strtolower($text)) as $token) {
+                $words[] = new FoldedWord($token, $token);
+            }
+            return $words;
+        }
         $lower = mb_strtolower($text, 'UTF-8');
         $cleaned = str_replace(self::STRIPPED_PUNCTUATION, '', $lower);
         $tokens = preg_split('/[^\p{L}\p{M}\p{Nd}]+/u', $cleaned, -1, PREG_SPLIT_NO_EMPTY);

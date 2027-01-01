@@ -44,6 +44,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- `NameComparator` folds fields made of ASCII letters and digits, or such
+  words separated by single spaces, by splitting and lowercasing them
+  directly. Empty fields return no words immediately, and the check for
+  trailing dotted given-name initials runs only when the given name has more
+  than one folded word and the field contains a period. On PHP 8.4.27 with
+  CLI OPcache enabled and JIT disabled, comparisons of eight ordinary name
+  pairs took 21.89 ms instead of 29.58 ms
+  (-26.0% time; median of seven interleaved runs).
+
 - `NameComparator` skips the split/join search when all corresponding folded
   words already match (including alternate spellings). Comparing 180 generated
   multipart name pairs derived from the NPI test contacts used 49.7% less CPU
@@ -62,6 +71,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   less). PHP 8.4.28, AMD EPYC 9V74 Linux x86-64, medians of seven alternating
   process pairs. Ordinary-name controls showed no reliable change. All token
   limits, name fields and confidence results are unchanged.
+
+- When masking commas with single-byte nickname delimiters, store committed
+  offsets in a packed list rather than a position-keyed hash table and a second
+  list of its keys. Input copying still happens only after the scan. Parsing
+  synthetic malformed import fields containing 16,384 or 32,768 commas in one
+  matched nickname used 51–52% less incremental peak PHP memory; a nested
+  nickname variant used 60–61% less (PHP 8.4.28, medians of seven alternating
+  process pairs). Unmatched wrappers and unshielded commas retain their
+  existing behavior.
 
 ## [1.9.1] - 2026-12-30
 
