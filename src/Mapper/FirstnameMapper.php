@@ -7,6 +7,7 @@ use Iliaal\NameParser\Part\Firstname;
 use Iliaal\NameParser\Part\Initial;
 use Iliaal\NameParser\Part\Lastname;
 use Iliaal\NameParser\Part\Salutation;
+use Iliaal\NameParser\Text;
 
 /**
  * @phpstan-import-type PartArray from AbstractMapper
@@ -28,6 +29,10 @@ class FirstnameMapper extends AbstractMapper
         }
 
         if (count($parts) < 2) {
+            if (is_string($parts[0]) && Text::isDash($parts[0])) {
+                return $parts;
+            }
+
             return [$this->handleSinglePart($parts[0])];
         }
 
@@ -69,7 +74,7 @@ class FirstnameMapper extends AbstractMapper
                 $pos = $k;
             }
 
-            if ($part instanceof AbstractPart) {
+            if ($part instanceof AbstractPart || Text::isDash($part)) {
                 continue;
             }
 

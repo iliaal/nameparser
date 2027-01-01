@@ -237,7 +237,8 @@ class SalutationMapper extends AbstractMapper
             // allows later titles. Preserve Lord in "John Lord Smith Jr".
             if ($this->maxIndex <= 0
                 && is_string($part)
-                && $this->getKey($part) !== self::LEADING_ARTICLE) {
+                && $this->getKey($part) !== self::LEADING_ARTICLE
+                && ! Text::isDash($part)) {
                 break;
             }
 

@@ -125,6 +125,11 @@ class Confidence
             }
         }
 
+        // The parser looks for a title behind leading dashes too.
+        while (isset($tokens[0]) && Text::isDash($tokens[0])) {
+            array_shift($tokens);
+        }
+
         $lead = $tokens[0] ?? '';
         $key = Text::key($lead);
         if ($lead !== ''
