@@ -66,7 +66,7 @@ class MiddlenameMapper extends AbstractMapper
                 break;
             }
 
-            if ($part instanceof AbstractPart) {
+            if ($part instanceof AbstractPart || Text::isDash($part)) {
                 continue;
             }
 

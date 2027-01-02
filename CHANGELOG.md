@@ -38,6 +38,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   surviving nested nickname: `(Kim [Bob Ph. D., MD] Jr.) Min` keeps
   `Bob Ph. D., Md` as the nickname, without undoing joins for credentials
   that cease to be wrapped after the surname split.
+- A dash between spaces is no longer read as a name: `John Smith, MD - Chief` and
+  `Smith, -` gave first name `-`, `John - Smith` middle name `-`, and
+  `- Smith, John` last name `- Smith`.
 
 ### Performance
 

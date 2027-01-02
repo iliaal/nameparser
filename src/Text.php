@@ -399,6 +399,18 @@ final class Text
     }
 
     /**
+     * A word of nothing but dashes, such as the one in "John Smith, MD - Chief".
+     */
+    public static function isDash(string $token): bool
+    {
+        $first = $token[0] ?? '';
+
+        // Ordinary ASCII words avoid the regex.
+        return ($first === '-' || $first >= "\x80")
+            && preg_match('/\A[\p{Pd}\x{2212}]++\z/u', $token) === 1;
+    }
+
+    /**
      * Unlike punctuation noise, placeholders drop wherever a credential anchor exists.
      */
     public static function isCredentialPlaceholder(string $token): bool

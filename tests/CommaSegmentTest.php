@@ -273,12 +273,13 @@ class CommaSegmentTest extends TestCase
         $this->assertSame('MD', $name->getSuffix());
     }
 
-    public function testCommaTailNoiseWithoutCredentialAnchorIsPreserved(): void
+    public function testCommaTailNoiseWithoutCredentialAnchorIsNotAName(): void
     {
         $name = (new Parser())->parse('Smith, Jane, -');
 
         $this->assertSame('Jane', $name->getFirstname());
-        $this->assertSame('-', $name->getMiddlename());
+        $this->assertSame('', $name->getMiddlename());
+        $this->assertContains('-', $name->getParts());
         $this->assertSame('', $name->getSuffix());
     }
 

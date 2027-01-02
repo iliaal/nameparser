@@ -102,6 +102,11 @@ class LastnameMapper extends AbstractMapper
                 break;
             }
 
+            // "- Smith" has no word before the dash, but "Smith - Jones, Anna" does.
+            if (Text::isDash($part) && ! ($this->surnameOnly && $this->hasWordBefore($parts, $k))) {
+                break;
+            }
+
             if ($this->isFollowedByLastnamePart($parts, $k)) {
                 if ($mapped = $this->mapAsPrefixIfPossible($parts, $k)) {
                     $parts[$k] = $mapped;
@@ -123,6 +128,26 @@ class LastnameMapper extends AbstractMapper
         }
 
         return $parts;
+    }
+
+    /**
+     * @param  PartArray  $parts
+     */
+    private function hasWordBefore(array $parts, int $index): bool
+    {
+        while (--$index >= 0) {
+            $part = $parts[$index];
+            if (is_string($part) && ! Text::isDash($part)) {
+                return true;
+            }
+
+            // A title before the dash is not part of the surname.
+            if ($part instanceof Salutation) {
+                break;
+            }
+        }
+
+        return false;
     }
 
     /**

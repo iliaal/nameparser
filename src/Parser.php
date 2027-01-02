@@ -476,37 +476,30 @@ class Parser
             }
         }
 
-        $surnameParser = $this->hasGivenNameParts($givenName)
-            ? $this->getSurnameSegmentParser()
-            : $this->getFirstSegmentParser();
+        $hasGiven = $this->hasGivenNameParts($givenName);
+        $surnameParser = $hasGiven ? $this->getSurnameSegmentParser() : $this->getFirstSegmentParser();
+        $surnameName = $surnameParser->parseNormalizedSegment($surname);
+        $parts = array_merge($surnameName->getParts(), $givenName->getParts());
 
-        $parts = array_merge(
-            $surnameParser->parseNormalizedSegment($surname)->getParts(),
-            $givenName->getParts(),
-        );
-
-        return $this->makeName($this->promoteSoleGenerationalSuffix($parts));
+        return $this->makeName($hasGiven || $this->hasGivenNameParts($surnameName)
+            ? $parts
+            : $this->promoteSoleGenerationalSuffix($parts));
     }
 
     /**
      * A sole generational suffix becomes the given name in "Smith, Jr".
-     * Keep it as a suffix when a given name already exists on the left.
+     * The caller keeps it as a suffix when there is a given name.
      *
      * @param  array<int, \Iliaal\NameParser\Part\AbstractPart|string>  $parts
      * @return array<int, \Iliaal\NameParser\Part\AbstractPart|string>
      */
     private function promoteSoleGenerationalSuffix(array $parts): array
     {
-        $hasGiven = false;
         $hasLast = false;
         /** @var list<int> $genIndexes */
         $genIndexes = [];
 
         foreach ($parts as $i => $part) {
-            if ($part instanceof GivenNamePart && $part->normalize() !== '') {
-                $hasGiven = true;
-            }
-
             if ($part instanceof Lastname && $part->normalize() !== '') {
                 $hasLast = true;
             }
@@ -522,7 +515,7 @@ class Parser
             }
         }
 
-        if ($hasGiven || ! $hasLast || $genIndexes === []) {
+        if (! $hasLast || $genIndexes === []) {
             return $parts;
         }
 
@@ -714,6 +707,10 @@ class Parser
      */
     private function leadsWithLastnamePrefix(Name $name): bool
     {
+        if ($this->hasGivenNamePlaceholder($name)) {
+            return false;
+        }
+
         $words = array_values(array_filter(
             $name->getParts(),
             static fn($part): bool => $part instanceof GivenNamePart,
@@ -744,8 +741,31 @@ class Parser
         return false;
     }
 
+    /**
+     * A dash in place of the given name ("- Smith", "Smith, -") shows which
+     * words are the surname.
+     */
+    private function hasGivenNamePlaceholder(Name $name): bool
+    {
+        foreach ($name->getParts() as $part) {
+            if ($part instanceof GivenNamePart || $part instanceof Lastname) {
+                return false;
+            }
+
+            if (is_string($part) && Text::isDash($part)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     protected function hasGivenNameParts(Name $name): bool
     {
+        if ($this->hasGivenNamePlaceholder($name)) {
+            return true;
+        }
+
         foreach ($name->getParts() as $part) {
             if ($part instanceof GivenNamePart && $part->normalize() !== '') {
                 return true;

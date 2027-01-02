@@ -67,6 +67,9 @@ cases.
   mappers gets the text as typed.
 - An opening `(` or quote with no matching close no longer swallows the surname
   (`"John (Bob Smith"` keeps `Smith`).
+- A word of only dashes is not read as a first or middle name: `"John - Smith"`
+  gives John Smith, and `"Smith, -"` only a last name. `getSource()` still has
+  the dash, and `"Smith - Jones, Anna"` keeps `Smith - Jones` as the last name.
 - A nickname in curly double quotes is read like one in straight quotes:
   `Robert “Bob” Smith` and `Robert „Bob“ Smith` both give nickname `Bob`. See
   [Configuration](#configuration) for when this applies.
