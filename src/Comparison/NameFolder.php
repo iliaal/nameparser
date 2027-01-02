@@ -8,6 +8,7 @@ namespace Iliaal\NameParser\Comparison;
 final class NameFolder
 {
     private const int MAX_BYTES = 1024;
+    private const int SHORT_LATIN_FOLD_BYTES = 20;
     private const string PLAIN_WORD_SEPARATOR = ' ';
     private const string PLAIN_WORDS_PATTERN = '/^[A-Za-z0-9]+(?:'
         . self::PLAIN_WORD_SEPARATOR . '[A-Za-z0-9]+)*\z/';
@@ -173,7 +174,7 @@ final class NameFolder
             return new FoldedWord($token, $token);
         }
 
-        $primary = self::stripLatinMarks(strtr($token, LatinFold::MAP)) ?? $token;
+        $primary = self::stripLatinMarks(self::foldLatin($token)) ?? $token;
         if ($primary === '') {
             return null;
         }
@@ -187,9 +188,42 @@ final class NameFolder
             return new FoldedWord($primary, $primary);
         }
 
-        $alternate = self::stripLatinMarks(strtr($expanded, LatinFold::MAP)) ?? $primary;
+        $alternate = self::stripLatinMarks(self::foldLatin($expanded)) ?? $primary;
 
         return new FoldedWord($primary, $alternate);
+    }
+
+    // Every LatinFold::MAP key is one complete UTF-8 character. Looking up
+    // only the non-ASCII characters of a short word avoids scanning it with
+    // the whole translation table.
+    private static function foldLatin(string $token): string
+    {
+        $length = strlen($token);
+        if ($length > self::SHORT_LATIN_FOLD_BYTES) {
+            return strtr($token, LatinFold::MAP);
+        }
+
+        $folded = '';
+        $start = 0;
+        $offset = 0;
+        while ($offset < $length) {
+            $byte = $token[$offset];
+            if ($byte < "\x80") {
+                ++$offset;
+                continue;
+            }
+
+            $size = $byte < "\xE0" ? 2 : ($byte < "\xF0" ? 3 : 4);
+            $char = substr($token, $offset, $size);
+            $replacement = LatinFold::MAP[$char] ?? null;
+            if ($replacement !== null) {
+                $folded .= substr($token, $start, $offset - $start) . $replacement;
+                $start = $offset + $size;
+            }
+            $offset += $size;
+        }
+
+        return $start === 0 ? $token : $folded . substr($token, $start);
     }
 
     private static function stripLatinMarks(string $text): ?string
