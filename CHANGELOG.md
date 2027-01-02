@@ -41,6 +41,16 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
+- `NameComparator` builds split/join candidates only for reachable word-prefix
+  states and classifies and concatenates each eligible prefix in one pass.
+  Comparing eight generated pairs of compound surnames (unrelated, reordered
+  and joined) used 16.7% less CPU; five split-name controls used 19.8% less
+  (median paired reductions, nine alternating process pairs, PHP 8.4.28 CLI,
+  Linux x86-64, no OPcache). The mixed and short-name controls were noisy.
+  Generated 4-, 8-, 16- and 32-word unrelated/late-mismatch/split cases also
+  improved; longer exact-match controls showed no reproducible change.
+  Agreement, reasons and input limits are unchanged.
+
 - `NameComparator` folds fields made of ASCII letters and digits, or such
   words separated by single spaces, by splitting and lowercasing them
   directly. Empty fields return no words immediately, and the check for
