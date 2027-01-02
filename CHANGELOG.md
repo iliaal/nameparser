@@ -44,9 +44,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Performance
 
-- `NameComparator` folds non-ASCII words of at most 20 bytes (after lowercasing)
-  by looking up each non-ASCII character in the Latin folding table, for both
-  the primary and alternate spelling. Longer words still use the whole table.
+- `NameComparator` folds each lowercased non-ASCII word, and each such word after
+  expanding umlauts for its alternate spelling, by looking up its non-ASCII
+  characters individually when that string is at most 20 bytes. Longer
+  strings still use the whole Latin folding table.
   On PHP 8.4.27 with CLI OPcache enabled and JIT disabled, comparing eight
   pairs of accented names took 25.29 ms instead of 29.86 ms (-15.3% time;
   median of seven interleaved runs). Four pairs of names in other scripts
