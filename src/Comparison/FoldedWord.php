@@ -70,18 +70,32 @@ final readonly class FoldedWord
             return true;
         }
 
-        $first = self::wordClass($words[0]->primary);
-        $tail = self::wordClass($words[1]->primary);
-        if ($first === 0 || ($first !== $tail && ! ($allowLeadingSingle && $first === 1 && $tail === 2))) {
-            return false;
+        return self::joinablePrefixLength($words, 0, $allowLeadingSingle) === $count;
+    }
+
+    /**
+     * @param  list<self>  $words
+     */
+    private static function joinablePrefixLength(array $words, int $start, bool $allowLeadingSingle): int
+    {
+        $limit = min(count($words) - $start, self::MAX_JOIN_WORDS);
+        if ($limit < 2) {
+            return $limit;
         }
-        for ($i = 2; $i < $count; ++$i) {
-            if (self::wordClass($words[$i]->primary) !== $tail) {
-                return false;
+
+        $first = self::wordClass($words[$start]->primary);
+        $tail = self::wordClass($words[$start + 1]->primary);
+        if ($first === 0 || ($first !== $tail && ! ($allowLeadingSingle && $first === 1 && $tail === 2))) {
+            return 1;
+        }
+
+        for ($length = 2; $length < $limit; ++$length) {
+            if (self::wordClass($words[$start + $length]->primary) !== $tail) {
+                return $length;
             }
         }
 
-        return true;
+        return $limit;
     }
 
     /**
@@ -113,19 +127,21 @@ final readonly class FoldedWord
             return false;
         }
 
+        // Build joins only for states reached by an equal prefix. Most
+        // unrelated compound names fail at the first few words; building
+        // all their remaining joins does not affect the answer.
         $joinsB = [];
-        for ($j = 0; $j < $m; ++$j) {
-            $joinsB[] = self::joinsFrom($b, $j, $allowLeadingSingle);
-        }
 
         // $reached[$i][$j]: the first $i words of $a and the first $j words of $b are the same letters.
         $reached = [0 => [0 => true]];
         for ($i = 0; $i < $n; ++$i) {
-            $joinsA = self::joinsFrom($a, $i, $allowLeadingSingle);
+            $joinsA = null;
             foreach (array_keys($reached[$i] ?? []) as $j) {
                 if ($j === $m) {
                     continue;
                 }
+                $joinsA ??= self::joinsFrom($a, $i, $allowLeadingSingle);
+                $joinsB[$j] ??= self::joinsFrom($b, $j, $allowLeadingSingle);
                 foreach ($joinsA as $words => $joined) {
                     if ($joined->equals($b[$j])) {
                         $reached[$i + $words][$j + 1] = true;
@@ -148,13 +164,16 @@ final readonly class FoldedWord
      */
     private static function joinsFrom(array $words, int $start, bool $allowLeadingSingle): array
     {
-        $joins = [1 => $words[$start]];
-        for ($length = 2; $start + $length <= count($words); ++$length) {
-            $slice = array_slice($words, $start, $length);
-            if (! self::canJoinAsWord($slice, $allowLeadingSingle)) {
-                break;
-            }
-            $joins[$length] = self::join($slice);
+        $first = $words[$start];
+        $joins = [1 => $first];
+        $limit = self::joinablePrefixLength($words, $start, $allowLeadingSingle);
+        $primary = $first->primary;
+        $alternate = $first->alternate;
+        for ($length = 2; $length <= $limit; ++$length) {
+            $word = $words[$start + $length - 1];
+            $primary .= $word->primary;
+            $alternate .= $word->alternate;
+            $joins[$length] = new self($primary, $alternate);
         }
 
         return $joins;
